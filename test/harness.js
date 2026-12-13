@@ -4,7 +4,7 @@ import { chromium } from "playwright-core";
 export const SRC = readFileSync(new URL("../webcleaner.user.js", import.meta.url), "utf8");
 export const fixture = (name) => readFileSync(new URL(`./fixtures/${name}`, import.meta.url), "utf8");
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_MCP_EXECUTABLE_PATH });
 
 const shim = (store, local, gm) => `(() => {
   const L = localStorage, P = "__gm_";
