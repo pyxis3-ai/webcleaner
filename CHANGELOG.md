@@ -2,6 +2,10 @@
 
 The version a userscript manager reads is the script's `@version` header.
 
+### 8.25.0
+
+- **Typing in the settings panel no longer zooms the page on an iPhone.** iOS Safari zooms into any focused text box under 16px, and the panel's boxes were 11 to 13px. On touch screens they are now 16px.
+
 ### 8.24.0
 
 - **Unlisted sites are left alone.** The floating buttons, the shortcuts, the Site Blocker and View Mode ran on every website. They now run only on sites in the Focus list, the adult filter or your own `Blocked` list, and on sites where a view mode is chosen. The manager menu stays on every site, because that is where a site is added. Without a manager menu (iOS) the buttons stay everywhere, since they are the only way into the settings. Pinned by `test/scope.test.js`, which fails on 8.23.0.
