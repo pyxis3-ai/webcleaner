@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Web Cleaner
 // @namespace    https://local/webcleaner
-// @version      8.23.0
+// @version      8.24.0
 // @updateURL    https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @downloadURL  https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @match        *://*/*
@@ -170,7 +170,7 @@
   };
 
   const PFX = "wc7_";
-  const VERSION = "8.23.0";
+  const VERSION = "8.24.0";
   const GMNS = typeof GM !== "undefined" && GM ? GM : null;
   const gmLegacy = typeof GM_getValue === "function" && typeof GM_setValue === "function";
   const gmModern = !gmLegacy && !!(GMNS && typeof GMNS.getValue === "function" && typeof GMNS.setValue === "function");
@@ -207,6 +207,12 @@
       } catch (_) {}
     lsSet(k, v);
   };
+  const addMenu =
+    typeof GMNS?.registerMenuCommand === "function"
+      ? (label, fn) => GMNS.registerMenuCommand(label, fn)
+      : typeof GM_registerMenuCommand === "function"
+        ? (label, fn) => GM_registerMenuCommand(label, fn)
+        : null;
   async function hydrateShared(keys) {
     if (!gmModern) return;
     for (const k of keys)
@@ -829,6 +835,8 @@
     const hn = bare();
     return list.some((d) => typeof d === "string" && d && (hn === d || hn.endsWith("." + d)));
   };
+  const isAdult = () => sbMatch(ADULT) || ADULT_RE.test(bare());
+  const inScope = () => !addMenu || vmActive() || sbMatch(C.siteBlocker.custom) || sbMatch(FOCUS) || isAdult();
   const sbSnoozed = () => Date.now() < gGet("snz", 0);
   const sbSnooze = (m) => gSet("snz", Date.now() + m * 60000);
 
@@ -856,7 +864,7 @@
     if (!s.enabled || sbSnoozed()) return null;
     if (sbMatch(s.allow)) return null;
     if (sbMatch(s.custom)) return "on your block list";
-    if (s.blockAdult && (sbMatch(ADULT) || ADULT_RE.test(bare()))) return "blocked by adult filter";
+    if (s.blockAdult && isAdult()) return "blocked by adult filter";
     if ((s.blockFocus || sbInSchedule()) && sbMatch(FOCUS)) return s.blockFocus ? "blocked by focus filter" : "blocked during focus hours";
     return null;
   }
@@ -2558,11 +2566,10 @@
   }
 
   function regMenu() {
-    const modern = GMNS && typeof GMNS.registerMenuCommand === "function";
-    if (!modern && typeof GM_registerMenuCommand !== "function") return;
+    if (!addMenu) return;
     const reg = (label, fn) => {
       try {
-        (modern ? GMNS.registerMenuCommand : GM_registerMenuCommand)(label, fn);
+        addMenu(label, fn);
       } catch (_) {}
     };
     const hn = bare();
@@ -2600,9 +2607,11 @@
     } catch (_) {}
   };
   run(applyVMSpoof);
-  run(initSB);
-  run(initVM);
-  onReady(initCluster);
+  if (inScope()) {
+    run(initSB);
+    run(initVM);
+    onReady(initCluster);
+  }
   let pageBlocked = false;
   run(() => {
     pageBlocked = !!blockReason();

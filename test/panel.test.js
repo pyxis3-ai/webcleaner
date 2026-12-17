@@ -69,7 +69,7 @@ test("renders under an enforced Trusted Types policy", async () => {
 });
 
 test("button cluster shows the panel button and remembers a dragged position", async () => {
-  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const p = await open({ url: "https://www.reddit.com/", html: fixture("generic.html") });
   await p.waitForSelector("#wc-cl");
   const box = await p.locator("#wc-cl").boundingBox();
   await p.mouse.move(box.x + 16, box.y + 16);

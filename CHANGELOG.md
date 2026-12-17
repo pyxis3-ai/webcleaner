@@ -2,6 +2,10 @@
 
 The version a userscript manager reads is the script's `@version` header.
 
+### 8.24.0
+
+- **Unlisted sites are left alone.** The floating buttons, the shortcuts, the Site Blocker and View Mode ran on every website. They now run only on sites in the Focus list, the adult filter or your own `Blocked` list, and on sites where a view mode is chosen. The manager menu stays on every site, because that is where a site is added. Without a manager menu (iOS) the buttons stay everywhere, since they are the only way into the settings. Pinned by `test/scope.test.js`, which fails on 8.23.0.
+
 ### 8.23.0
 
 A full audit: the script, the three managers' published source, the live YouTube endpoints and the neighbouring scripts, with a committed test suite. Every claim below is measured in a browser or quoted from a manager's code.

@@ -84,7 +84,7 @@ test("new-site default, hotkey and menu switch modes and persist per site", asyn
 });
 
 test("hotkeys are ignored while typing", async () => {
-  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const p = await open({ url: GEN, html: fixture("generic.html"), store: { wc7_viewMode: { newSiteDefault: "mobile" } } });
   await p.focus("#in");
   await p.keyboard.press("Alt+Shift+V");
   await p.waitForTimeout(500);
