@@ -159,3 +159,13 @@ test("the buttons stay on screen when the window shrinks, whole, and return when
   expect((await p.locator("#wc-cl").boundingBox()).x).toBe(1200);
   await p.done();
 });
+
+test("a shortcut already in use is refused", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-hk="siteBlocker"]').click();
+  await p.keyboard.press("Alt+Shift+V");
+  expect(await panel.locator('[data-hk="siteBlocker"]').textContent()).toBe("Already used");
+  expect((await p.get("wc7_siteBlocker"))?.toggleHotkey.key ?? "b").toBe("b");
+  await p.done();
+});

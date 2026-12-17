@@ -201,3 +201,58 @@ test("switching the module off mid-ad gives the sound back", async () => {
   await p.waitForFunction(() => !document.getElementById("v").muted, null, { timeout: 4000 });
   await p.done();
 });
+
+test("a crash in a module is shown in the panel and on its button, and clears once it recovers", async () => {
+  const p = await yt();
+  await p.tagged("#feedad[data-yt-h]");
+  await p.evaluate(() => {
+    window.__closest = Element.prototype.closest;
+    Element.prototype.closest = () => {
+      throw new Error("boom");
+    };
+  });
+  await p.waitForTimeout(1300);
+  const panel = await p.panel();
+  expect(await panel.locator("[data-failed]").first().textContent()).toContain("YT: boom");
+  await p.evaluate(() => (Element.prototype.closest = window.__closest));
+  await p.waitForTimeout(1300);
+  await p.keyboard.press("Escape");
+  expect(await (await p.panel()).locator("[data-failed]").count()).toBe(0);
+  await p.done();
+});
+
+test("YouTube's own dialogs keep their backdrop", async () => {
+  const p = await yt({ html: fixture("yt.html").replace(/<tp-yt-paper-dialog[^]*?<\/tp-yt-paper-dialog>/, "") });
+  await p.tagged("#feedad[data-yt-h]");
+  expect(await p.display("#bd")).not.toBe("none");
+  await p.done();
+});
+
+test("XHR with a json response type is scrubbed", async () => {
+  const p = await yt();
+  const r = await p.evaluate(
+    () =>
+      new Promise((res) => {
+        const x = new XMLHttpRequest();
+        x.open("POST", "/youtubei/v1/player");
+        x.responseType = "json";
+        x.onload = () => res(x.response);
+        x.send("{}");
+      }),
+  );
+  expect(clean(r).slots).toBeUndefined();
+  expect(r.streamingData).toEqual({});
+  await p.done();
+});
+
+test("Mute ads works with Video ads off", async () => {
+  const p = await yt({ store: { wc7_youtube: { skipVideoAds: false } } });
+  await p.evaluate(() => {
+    document.querySelector("ytd-app").insertAdjacentHTML("beforeend", '<div id="movie_player" class="html5-video-player"></div>');
+    const pl = document.getElementById("movie_player");
+    pl.getPresentingPlayerType = () => 2;
+    pl.append(document.getElementById("v"));
+  });
+  await p.waitForFunction(() => document.getElementById("v").muted, null, { timeout: 4000 });
+  await p.done();
+});

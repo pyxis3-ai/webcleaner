@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Web Cleaner
 // @namespace    https://local/webcleaner
-// @version      8.26.0
+// @version      8.27.0
 // @updateURL    https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @downloadURL  https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @match        *://*.facebook.com/*
@@ -175,6 +175,16 @@
     },
   };
 
+  const Health = { miss: 0, failed: {} };
+  const attempt = (fn, name) => {
+    try {
+      fn();
+      if (name) delete Health.failed[name];
+    } catch (e) {
+      if (name) Health.failed[name] = String(e?.message || e);
+    }
+  };
+
   const NEEDS_SCROLL_ANCHOR = !(window.CSS && CSS.supports && CSS.supports("overflow-anchor", "auto"));
   const ric = window.requestIdleCallback?.bind(window);
   const idle = ric ? (fn) => ric(fn, { timeout: 250 }) : requestAnimationFrame;
@@ -185,9 +195,7 @@
       queued = true;
       idle(() => {
         queued = false;
-        try {
-          fn();
-        } catch (_) {}
+        attempt(fn);
       });
     };
   };
@@ -211,9 +219,21 @@
     }
     return r;
   };
+  const hide = (el, mark) => {
+    el.setAttribute(mark, "");
+    Object.assign(rec(el), { v: "junk", hidden: true });
+  };
+  const passed = (r) => {
+    if (++r.keep >= 6) r.v = "keep";
+  };
+  const recheckHidden = (mark) => {
+    let shown = false;
+    for (const el of qa(`[${mark}]`)) if (NODE_ST.get(el)?.hidden && !fresh(el, mark).hidden) shown = true;
+    return shown;
+  };
 
   const PFX = "wc7_";
-  const VERSION = "8.26.0";
+  const VERSION = "8.27.0";
   const GMNS = typeof GM !== "undefined" && GM ? GM : null;
   const gmLegacy = typeof GM_getValue === "function" && typeof GM_setValue === "function";
   const gmModern = !gmLegacy && !!(GMNS && typeof GMNS.getValue === "function" && typeof GMNS.setValue === "function");
@@ -421,10 +441,7 @@
   const navCheck = () => {
     if (location.href === _href) return;
     _href = location.href;
-    for (const fn of _nav)
-      try {
-        fn();
-      } catch (_) {}
+    _nav.forEach((fn) => attempt(fn));
   };
 
   const defProp = (obj, key, get) => {
@@ -459,7 +476,7 @@
         return t;
       }
     };
-    return (t) => (typeof t !== "string" || !pre.test(t) ? t : jsonl ? t.split("\n").map(one).join("\n") : one(t));
+    return (t) => (typeof t !== "string" ? (edit(t), t) : !pre.test(t) ? t : jsonl ? t.split("\n").map(one).join("\n") : one(t));
   };
   function hookResponses(win, on, gate, rewrite) {
     const hit = (u) => on() && gate.test(absUrl(u));
@@ -490,12 +507,13 @@
         seen = new WeakMap();
       const edited = (self, v) => {
         const st = seen.get(self);
-        if (!st || typeof v !== "string") return v;
+        if (!st || !v || (typeof v !== "string" && self.responseType !== "json")) return v;
         let real = "";
         try {
           real = self.responseURL;
         } catch (_) {}
         if (real && !hit(real)) return v;
+        if (typeof v !== "string") return rewrite(v);
         if (st.len !== v.length) {
           st.len = v.length;
           st.out = rewrite(v);
@@ -503,10 +521,10 @@
         return st.out;
       };
       const XMLHttpRequest = class extends Native {
-        open(...args) {
-          if (hit(args[1])) seen.set(this, { len: -1, out: "" });
+        open(method, url) {
+          if (hit(url)) seen.set(this, { len: -1, out: "" });
           else seen.delete(this);
-          return super.open(...args);
+          return super.open(...arguments);
         }
         get response() {
           return edited(this, super.response);
@@ -575,7 +593,6 @@
     return LABELS.some((m) => c.includes(m));
   };
 
-  const Health = { miss: 0 };
   let healthArmed = () => false;
   function healthScan(armed) {
     if (!armed) return (Health.miss = 0);
@@ -654,10 +671,8 @@
     for (const el of document.querySelectorAll("div,article,section,li")) {
       if (hid >= max) break;
       if (!fits(el.getBoundingClientRect())) continue;
-      const st = fresh(el, attr);
-      if (st.hidden || !tightestMatch(el, hit, fits)) continue;
-      Object.assign(st, { v: "junk", hidden: true });
-      el.setAttribute(attr, "");
+      if (fresh(el, attr).hidden || !tightestMatch(el, hit, fits)) continue;
+      hide(el, attr);
       hid++;
     }
   }
@@ -896,12 +911,24 @@
     return null;
   }
 
-  function applyEdit(mod, mutate, affects) {
-    const before = affects === "block" ? !!blockReason() : null;
+  function applyEdit(mod, mutate, live) {
+    const before = !!blockReason();
     mutate();
     save(mod);
-    (affects === "block" ? before !== !!blockReason() : !!affects) ? location.reload() : Panel.refresh();
+    const stale = mod === "siteBlocker" ? before !== !!blockReason() : mod === "viewMode" ? vmActive() : MODULES[mod].on;
+    stale && !live ? location.reload() : Panel.refresh();
   }
+  const toggleBlocker = () =>
+    applyEdit("siteBlocker", () => {
+      C.siteBlocker.enabled = !C.siteBlocker.enabled;
+    });
+  const listHost = (k, host) =>
+    applyEdit("siteBlocker", () => {
+      const s = C.siteBlocker,
+        other = k === "custom" ? "allow" : "custom";
+      if (!s[k].includes(host)) s[k].push(host);
+      s[other] = s[other].filter((d) => d !== host);
+    });
 
   function initVM() {
     const v = C.viewMode;
@@ -937,15 +964,9 @@
     }
 
     const beat = (deep) => {
-      try {
-        applyVP();
-      } catch (_) {}
-      try {
-        applyFrame();
-      } catch (_) {}
-      try {
-        if (doReflow) reflowSheets(v.mobileWidth, true, orient, deep);
-      } catch (_) {}
+      attempt(applyVP, "View Mode viewport");
+      attempt(applyFrame, "View Mode frame");
+      if (doReflow) attempt(() => reflowSheets(v.mobileWidth, true, orient, deep), "View Mode reflow");
     };
     const pump = debounced(() => beat(false));
     const deepBeat = () => beat(true);
@@ -1024,8 +1045,6 @@
   const Panel = (() => {
     let root = null,
       capFn = null;
-    const affects = (m) => (m === "siteBlocker" ? "block" : m === "viewMode" ? vmActive() : !!MODULES[m]?.on);
-    const edit = (m, fn) => applyEdit(m, fn, affects(m));
     const disarm = () => {
       if (capFn) window.removeEventListener("keydown", capFn, true);
       capFn = null;
@@ -1052,7 +1071,7 @@
               toggleModule(m, e.target.checked);
               render();
             } else
-              edit(m, () => {
+              applyEdit(m, () => {
                 C[m][k] = e.target.checked;
               });
           },
@@ -1070,7 +1089,7 @@
           let v = parseFloat(e.target.value);
           if (!isFinite(v) || v <= 0) return render();
           if (BOUNDS[k]) v = clamp(v, ...BOUNDS[k]);
-          edit(m, () => {
+          applyEdit(m, () => {
             C[m][k] = v;
           });
         },
@@ -1083,7 +1102,7 @@
         value: C.siteBlocker.schedule[k],
         onchange: (e) =>
           /^\d{2}:\d{2}$/.test(e.target.value)
-            ? edit("siteBlocker", () => {
+            ? applyEdit("siteBlocker", () => {
                 C.siteBlocker.schedule[k] = e.target.value;
               })
             : render(),
@@ -1103,7 +1122,7 @@
           onchange: (e) => {
             const v = e.target.value.trim();
             v
-              ? edit(m, () => {
+              ? applyEdit(m, () => {
                   C[m][k] = v;
                 })
               : render();
@@ -1114,20 +1133,19 @@
     const grid = (m, pairs) => h("div", { class: "gr" }, ...pairs.map(([l, k]) => row(l, sw(m, k))));
     const sec = (id, title, isOpen, ...kids) => h("details", { "data-s": id, open: isOpen }, h("summary", null, title), ...kids);
 
-    function list(label, m, k, ph) {
+    const phrase = (raw) => (norm(raw) ? raw.trim().toLowerCase() : "");
+    const addPhrase = (v) =>
+      applyEdit("facebook", () => {
+        if (!C.facebook.extraJunkPhrases.includes(v)) C.facebook.extraJunkPhrases.push(v);
+      });
+    function list(label, m, k, ph, clean, put) {
       const arr = C[m][k],
         path = `${m}.${k}`;
       const add = () => {
-        const v = m === "facebook" ? inp.value.trim().toLowerCase() : cleanHost(inp.value);
-        if (m === "facebook" ? !norm(v) : !v) return;
+        const v = clean(inp.value);
+        if (!v) return;
         inp.value = "";
-        edit(m, () => {
-          if (!arr.includes(v)) arr.push(v);
-          if (m === "siteBlocker") {
-            const other = k === "custom" ? "allow" : "custom";
-            C.siteBlocker[other] = C.siteBlocker[other].filter((d) => d !== v);
-          }
-        });
+        put(v);
       };
       const inp = h("input", {
         type: "text",
@@ -1155,7 +1173,7 @@
               "data-dl": path,
               "data-v": d,
               onclick: () =>
-                edit(m, () => {
+                applyEdit(m, () => {
                   C[m][k] = arr.filter((x) => x !== d);
                 }),
             },
@@ -1172,6 +1190,7 @@
       );
     }
 
+    const hosts = (label, k) => list(label, "siteBlocker", k, "example.com", cleanHost, (v) => listHost(k, v));
     const packs = (sites) =>
       h(
         "div",
@@ -1183,7 +1202,7 @@
               class: "pl " + (C.siteBlocker.allow.includes(d) ? "al" : "bl"),
               "data-pk": d,
               onclick: () =>
-                edit("siteBlocker", () => {
+                applyEdit("siteBlocker", () => {
                   const a = C.siteBlocker.allow;
                   C.siteBlocker.allow = a.includes(d) ? a.filter((x) => x !== d) : [...a, d];
                 }),
@@ -1224,7 +1243,7 @@
               class: C.siteBlocker.schedule.days.includes(d) ? "on" : "",
               "data-day": d,
               onclick: () =>
-                edit("siteBlocker", () => {
+                applyEdit("siteBlocker", () => {
                   const { days } = C.siteBlocker.schedule;
                   C.siteBlocker.schedule.days = (days.includes(d) ? days.filter((x) => x !== d) : [...days, d]).sort();
                 }),
@@ -1257,8 +1276,8 @@
               "⏱ Snoozed — tap cancel",
             )
           : null,
-        list("Blocked", "siteBlocker", "custom", "example.com"),
-        list("Allowed", "siteBlocker", "allow", "example.com"),
+        hosts("Blocked", "custom"),
+        hosts("Allowed", "allow"),
         h("div", { class: "cu" }, "Web Cleaner runs only on its listed sites. To block another site, also add it to this script's matches in your userscript manager."),
         sec("focus", `Focus (${FOCUS.length})`, false, packs(FOCUS)),
         sec("adult", `Adult (${ADULT.length})`, false, packs(ADULT)),
@@ -1278,7 +1297,7 @@
           seg(vmMode, setVM),
           "Def",
           seg(v.newSiteDefault, (val) =>
-            edit("viewMode", () => {
+            applyEdit("viewMode", () => {
               C.viewMode.newSiteDefault = val;
             }),
           ),
@@ -1312,7 +1331,7 @@
         `${m.icon} ${m.label} ${C[name].enabled ? "ON" : "OFF"}`,
         false,
         grid(name, SWITCHES[name]),
-        name === "facebook" ? list("Junk phrases", "facebook", "extraJunkPhrases", "phrase") : null,
+        name === "facebook" ? list("Junk phrases", "facebook", "extraJunkPhrases", "phrase", phrase, addPhrase) : null,
         sec(`${name}-adv`, "Advanced", false, name === "youtube" ? null : row("Feed max width", num(name, "feedMaxWidth")), hotkey(name)),
       );
     };
@@ -1371,12 +1390,17 @@
         if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
         disarm();
         if (e.metaKey || !(e.altKey || e.ctrlKey || e.shiftKey)) return render();
+        const combo = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, key: hotkeyChar(e) };
+        if (Object.keys(C).some((o) => o !== m && keyLabel(C[o].toggleHotkey) === keyLabel(combo))) {
+          b.textContent = "Already used";
+          return;
+        }
         applyEdit(
           m,
           () => {
-            C[m].toggleHotkey = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, key: hotkeyChar(e) };
+            C[m].toggleHotkey = combo;
           },
-          false,
+          true,
         );
       };
       window.addEventListener("keydown", capFn, true);
@@ -1407,6 +1431,13 @@
                 `⚠ ${hm} sponsored label${hm > 1 ? "s" : ""} still visible — this site's markup may have changed. Filtering is degraded, not broken.`,
               )
             : null,
+          Object.entries(Health.failed).map(([name, why]) =>
+            h(
+              "div",
+              { class: "cu", "data-failed": name, style: "color:#e6b34d;padding:4px 0;border-top:1px solid #27282c" },
+              `⚠ ${name}: ${why}. This part stopped working on this page; reload to try again.`,
+            ),
+          ),
           secSB(),
           secVM(),
           Object.keys(MODULES)
@@ -1587,17 +1618,7 @@
     };
     onRoot(check);
     setInterval(check, 5000);
-    onHotkey(
-      () => C.siteBlocker.toggleHotkey,
-      () =>
-        applyEdit(
-          "siteBlocker",
-          () => {
-            C.siteBlocker.enabled = !C.siteBlocker.enabled;
-          },
-          "block",
-        ),
-    );
+    onHotkey(() => C.siteBlocker.toggleHotkey, toggleBlocker);
   }
 
   const feedHider = (attr) => {
@@ -1620,9 +1641,9 @@
   };
 
   const MODULES = {
-    facebook: { on: isFB, icon: "🧹", label: "FB", style: "fcf-css", btn: "fcf-btn", init: initFB },
-    youtube: { on: isYT, icon: "⏭", label: "YT", style: "yt-css", btn: "yt-btn", init: initYT },
-    linkedin: { on: isLI, icon: "💼", label: "LinkedIn", style: "li-css", btn: "li-btn", init: initLI },
+    facebook: { on: isFB, icon: "🧹", label: "FB", mark: "data-fcf", style: "fcf-css", btn: "fcf-btn", init: initFB },
+    youtube: { on: isYT, icon: "⏭", label: "YT", mark: "data-yt-h", style: "yt-css", btn: "yt-btn", init: initYT },
+    linkedin: { on: isLI, icon: "💼", label: "LinkedIn", mark: "data-li-h", style: "li-css", btn: "li-btn", init: initLI },
   };
   const toggleModule = (name, on) => {
     C[name].enabled = on;
@@ -1634,49 +1655,46 @@
     if (b) b.style.opacity = on ? "1" : ".3";
   };
 
-  function runModule(name, { css, sweep, fast, every, rescue, release }) {
+  function runModule(name, { css, sweep, instant, fast, every, rescue, release }) {
     const m = MODULES[name],
       on = () => C[name].enabled;
     onRoot(() => {
       addStyle(m.style, css);
       document.getElementById(m.style).disabled = !on();
     });
-    const guarded = (fn) => {
-      if (!on()) return;
-      try {
-        fn();
-      } catch (_) {}
-    };
     const tick = () => {
       navCheck();
-      if (!on()) release?.();
-      guarded(sweep);
-      if (rescue && Health.miss > 0) guarded(() => rescueSweep(rescue.hit, rescue.attr, 12));
+      if (!on()) return release?.();
+      const shown = recheckHidden(m.mark);
+      attempt(sweep, m.label);
+      if (rescue && (shown || Health.miss > 0)) attempt(() => rescueSweep(rescue.hit, m.mark, 12), `${m.label} rescue`);
     };
+    const runFast = () => on() && attempt(fast, `${m.label} video`);
     const schedule = debounced(tick);
     let raf = false;
-    const onMutate = () => {
+    const onMutate = (records) => {
+      if (instant && on()) attempt(() => instant(records), m.label);
       schedule();
       if (fast && !raf) {
         raf = true;
         requestAnimationFrame(() => {
           raf = false;
-          guarded(fast);
+          runFast();
         });
       }
     };
     if (rescue) healthArmed = () => on() && rescue.armed();
     onReady(() => {
       tick();
-      if (fast) guarded(fast);
+      if (fast) runFast();
       new MutationObserver(onMutate).observe(document.documentElement, { childList: true, subtree: true });
       document.addEventListener("scroll", schedule, { passive: true, capture: true });
       setInterval(tick, every);
-      if (rescue)
-        setInterval(() => {
-          const b = document.getElementById(m.btn);
-          if (b) b.style.boxShadow = healthScan(healthArmed()) > 0 ? "0 0 0 2px #e6b34d" : "";
-        }, 6000);
+      setInterval(() => {
+        const b = document.getElementById(m.btn),
+          bad = healthScan(healthArmed()) > 0 || Object.keys(Health.failed).some((k) => k.startsWith(m.label));
+        if (b) b.style.boxShadow = bad ? "0 0 0 2px #e6b34d" : "";
+      }, 6000);
     });
     onHotkey(
       () => C[name].toggleHotkey,
@@ -1767,7 +1785,7 @@
     }
 
     const X = "html.fcf-s ";
-    const R = ["[data-fcf]{display:none!important}"];
+    const R = ["[data-fcf]{display:none!important}", "[data-fcf-0]{min-height:0!important;padding:0!important;border:0!important;overflow:hidden!important;visibility:hidden!important}"];
     if (f.hideRightSidebar) R.push(`${X}[role="complementary"]{display:none!important}`);
     if (f.hideLeftSidebar) R.push(`${X}[role="navigation"][aria-label="Shortcuts"]{display:none!important}`, `[data-fcf-ln]{display:none!important}`);
     if (f.hideComposer) R.push(`${X}[role="region"][aria-label="Create a post"]{display:none!important}`);
@@ -1943,11 +1961,6 @@
       return null;
     }
 
-    const hide = (el, st) => {
-      el.setAttribute("data-fcf", "");
-      Object.assign(st, { v: "junk", hidden: true });
-    };
-
     const adInfoLink = (a) => {
       const hr = a.getAttribute("href") || "";
       return hr.startsWith("?") && hr.includes("__cft__") && !hr.includes("__tn__");
@@ -1966,9 +1979,8 @@
         if (!(f.hideSponsored && e.tagName === "A" && adInfoLink(e)) && !labelHit(e)) continue;
         const story = storyOf(e, main);
         if (!story) continue;
-        const st = fresh(story, "data-fcf");
-        if (st.hidden) continue;
-        hide(story, st);
+        if (fresh(story, "data-fcf").hidden) continue;
+        hide(story, "data-fcf");
         hid++;
       }
       for (const st of main.querySelectorAll('[role="article"]')) {
@@ -1976,8 +1988,8 @@
         if (r0.v) continue;
         const r = st.getBoundingClientRect();
         if (r.height < 60 || r.bottom < -500 || r.top > vh + 500) continue;
-        if (hasFollowBtn(st, r.top) || (f.hideReelsTrays && isFeedRoute() && st.querySelectorAll('a[href*="/reel/"]').length > 3)) hide(st, r0);
-        else if (++r0.keep >= 6) r0.v = "keep";
+        if (hasFollowBtn(st, r.top) || (f.hideReelsTrays && isFeedRoute() && st.querySelectorAll('a[href*="/reel/"]').length > 3)) hide(st, "data-fcf");
+        else passed(r0);
       }
     }
 
@@ -1996,8 +2008,7 @@
             const rr = n.getBoundingClientRect();
             if (rr.width > lim) break;
             if (fits(rr) && rr.height >= 150) {
-              const st = fresh(n, "data-fcf");
-              if (!st.hidden) hide(n, st);
+              if (!fresh(n, "data-fcf").hidden) hide(n, "data-fcf");
               break;
             }
           }
@@ -2006,8 +2017,8 @@
         if (!fits(el.getBoundingClientRect())) continue;
         const r0 = fresh(el, "data-fcf");
         if (r0.v) continue;
-        if (tightestMatch(el, marked, fits)) hide(el, r0);
-        else if (++r0.keep >= 6) r0.v = "keep";
+        if (tightestMatch(el, marked, fits)) hide(el, "data-fcf");
+        else passed(r0);
       }
     }
 
@@ -2021,7 +2032,6 @@
     }
 
     const SLOT_H = /^\d+px$/;
-    const LOADER_ZONE = 1200;
     const hasContent = (el) => !!(el.textContent || "").trim() || !!el.querySelector("img,video,canvas,[data-tracking-duration-id]");
     const fixedH = (el) => SLOT_H.test((el.style && el.style.height) || "");
 
@@ -2063,14 +2073,65 @@
       return n > 0;
     }
 
-    function retire(el, r0) {
-      if (hasDesktopShell()) return hide(el, r0);
-      try {
-        el.remove();
-      } catch (_) {
-        hide(el, r0);
+    const size = (el) => (el.textContent || "").length;
+    function collapse(el, v) {
+      const r = rec(el);
+      Object.assign(r, { v, sig: size(el), hidden: true, css: [el.style.height, el.style.marginTop] });
+      el.style.height = el.style.marginTop = "0px";
+      el.setAttribute("data-fcf-0", "");
+      _resized = true;
+    }
+    function expand(el) {
+      const { css } = rec(el);
+      if (el.style.height === "0px") [el.style.height, el.style.marginTop] = css;
+      el.removeAttribute("data-fcf-0");
+      _resized = true;
+      NODE_ST.delete(el);
+      _chromeChecked.delete(el);
+      _trayChecked.delete(el);
+      _composerDone = false;
+    }
+    const collapsed = () => qa("[data-fcf-0]");
+    let _resized = false;
+    function redraw() {
+      if (_resized) (reelScroller() || window).dispatchEvent(new Event("scroll"));
+      _resized = false;
+    }
+    const release = () => {
+      collapsed().forEach(expand);
+      redraw();
+    };
+    function keepCollapsed() {
+      for (const el of collapsed()) {
+        const { v, sig } = rec(el);
+        if (v !== "chrome" && sig !== size(el)) expand(el);
+        else if (el.style.height !== "0px") collapse(el, v);
       }
     }
+    const _dropped = new Set();
+    function dropCopies(records) {
+      const copies = records.flatMap(({ addedNodes }) => [...addedNodes].filter((n) => n.nodeType === 1 && fixedH(n) && !n.hasAttribute("data-fcf-0") && _dropped.has(n.textContent)));
+      if (!copies.length) return;
+      const host = reelScroller() || document.scrollingElement,
+        at = host.scrollTop;
+      copies.forEach(dropSlot);
+      for (let i = 0; i < 4; i++) {
+        host.scrollTop = at;
+        _resized = true;
+        redraw();
+        if (Math.abs(host.scrollTop - at) < 2) break;
+      }
+    }
+    function dropSlot(el) {
+      if (el.textContent.trim()) _dropped.add(el.textContent);
+      collapse(el, "junk");
+      const line = el.previousElementSibling;
+      if (line && fixedH(line) && parseFloat(line.style.height) <= 2 && !hasContent(line)) collapse(line, "line");
+    }
+    const dropChrome = (el) => {
+      const slot = slotOf(el);
+      fixedH(slot) ? collapse(slot, "chrome") : el.setAttribute("data-fcf", "");
+    };
 
     function junkIn(el, bt, bb) {
       const banded = bt !== undefined;
@@ -2090,7 +2151,6 @@
 
     function processSlots() {
       const reels = !!reelScroller();
-      const docH = document.documentElement.scrollHeight;
       for (const el of feedSlots()) {
         const r0 = fresh(el, "data-fcf");
         if (r0.v) continue;
@@ -2098,25 +2158,21 @@
         const r = el.getBoundingClientRect();
         if (!r.height) continue;
         if (junkIn(el) || adTok(visText(el, 300, r.top - 2, r.top + 130)) || hasFollowBtn(el, r.top)) {
-          r0.v = "junk";
-          retire(el, r0);
+          dropSlot(el);
           continue;
         }
-        if (f.hideEmptyCards && isFeedRoute() && !hasContent(el) && r.height >= 80 && (reels || docH - (r.bottom + scrollY) >= LOADER_ZONE)) {
-          if (++r0.empty >= (reels ? 3 : 1)) {
-            r0.v = "empty";
-            retire(el, r0);
-          }
+        if (!hasContent(el)) {
+          if (reels && f.hideEmptyCards && r.height >= 80 && ++r0.empty >= 3) dropSlot(el);
           continue;
         }
         r0.empty = 0;
-        if (++r0.keep >= 6) r0.v = "keep";
+        passed(r0);
       }
     }
 
     const fullWidth = (r, vw) => r.width >= vw * 0.9 && r.width <= vw * 1.02;
     const hideTabStrips = () => {
-      if (f.hideTopBar) for (const tl of document.querySelectorAll('[role="tablist"]:not([data-fcf])')) tl.setAttribute("data-fcf", "");
+      if (f.hideTopBar) for (const tl of document.querySelectorAll('[role="tablist"]:not([data-fcf],[data-fcf-0])')) dropChrome(tl);
     };
     const _chromeChecked = new WeakSet();
     function hideMobileComposer() {
@@ -2133,9 +2189,9 @@
         _chromeChecked.add(el);
         if (r.top + scrollY >= limit) continue;
         if (!fullWidth(r, vw) || r.height < 50 || r.height > 95) continue;
-        if (el.closest("[data-fcf]") || el.closest("[data-tracking-duration-id]")) continue;
+        if (el.closest("[data-fcf],[data-fcf-0],[data-tracking-duration-id]")) continue;
         if (!el.querySelector('[role="button"][aria-label]') || !el.querySelector("img")) continue;
-        el.setAttribute("data-fcf", "");
+        dropChrome(el);
         _composerDone = true;
       }
     }
@@ -2157,7 +2213,7 @@
         if (!r.width || !r.height) continue;
         _trayChecked.add(el);
         if (!fullWidth(r, vw) || r.height < 150 || r.height > 340) continue;
-        if (el.closest("[data-fcf]")) continue;
+        if (el.closest("[data-fcf],[data-fcf-0]")) continue;
         const tops = [];
         const scan = (n) => {
           for (const c of n.children) {
@@ -2168,7 +2224,7 @@
         };
         scan(el);
         if (tops.length < 3 || new Set(tops).size > 2) continue;
-        el.setAttribute("data-fcf", "");
+        dropChrome(el);
       }
     }
 
@@ -2280,13 +2336,15 @@
         }
       return d ? u.toString() : null;
     }
+    const _cleaned = new WeakMap();
     function cleanLinks() {
       const hn = cleanUrl(location.href);
       if (hn) history.replaceState(history.state, "", hn);
-      for (const a of document.querySelectorAll('a[href^="http"]:not([data-fcf-cl])')) {
-        a.setAttribute("data-fcf-cl", "");
+      for (const a of document.querySelectorAll('a[href^="http"]')) {
+        if (_cleaned.get(a) === a.href) continue;
         const c = cleanUrl(a.getAttribute("data-lynx-uri") || a.href);
         if (c) a.href = c;
+        _cleaned.set(a, a.href);
         a.removeAttribute("ping");
         a.removeAttribute("data-lynx-uri");
       }
@@ -2325,7 +2383,11 @@
       else if (onFeed) hideTabStrips();
       const want = f.hideFeed && onFeed;
       if (desktop ? !!hideFeedNode(want, feedBox) : hideMobileFeed(want)) return;
-      keepScrollAnchored(processSlots);
+      keepScrollAnchored(() => {
+        keepCollapsed();
+        processSlots();
+      });
+      redraw();
       handleReels();
       if (desktop) {
         if (f.widenFeed) feedBox();
@@ -2340,7 +2402,15 @@
     }
 
     onRoot(() => document.documentElement.classList.toggle("fcf-s", isFeed()));
-    runModule("facebook", { css: R.join("\n"), sweep, fast: f.hideVideoAutoplay ? muteVids : null, every: 1200, rescue: { hit: labelled, attr: "data-fcf", armed: () => f.hideSponsored } });
+    runModule("facebook", {
+      css: R.join("\n"),
+      sweep,
+      instant: dropCopies,
+      fast: f.hideVideoAutoplay ? muteVids : null,
+      every: 1200,
+      release,
+      rescue: { hit: labelled, armed: () => f.hideSponsored },
+    });
   }
 
   function initYT() {
@@ -2437,7 +2507,7 @@
     if (y.dismissAntiAdblock)
       rules.push(
         "ytd-enforcement-message-view-model{display:block!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;position:fixed!important;left:-99999px!important;top:-99999px!important;width:1px!important;height:1px!important;overflow:hidden!important}",
-        "tp-yt-paper-dialog:has(ytd-enforcement-message-view-model),tp-yt-iron-overlay-backdrop{display:none!important}",
+        "tp-yt-paper-dialog:has(ytd-enforcement-message-view-model),html:has(ytd-enforcement-message-view-model) tp-yt-iron-overlay-backdrop{display:none!important}",
       );
     if (y.hideEndCards) rules.push(".ytp-ce-element", ".ytp-endscreen-content");
     if (y.hideInfoCards) rules.push(".ytp-cards-teaser", ".ytp-card-content", ".ytp-suggested-action");
@@ -2512,7 +2582,7 @@
           if (vi?.paused) vi.play().catch(() => {});
         }
       }
-      if (y.skipVideoAds) {
+      if (y.skipVideoAds || y.muteAds || y.seekPastAds) {
         const pl = q("#movie_player,.html5-video-player"),
           v = adVideo();
         const adActive = adPresenting(pl) || (hasC(pl, AD_CLS) && (!!q(SEL.skip) || !!q(SEL.adui)));
@@ -2525,7 +2595,7 @@
             }
             if (y.seekPastAds && isFinite(v.duration) && v.duration > 1 && v.duration <= 180 && (!q(SEL.skip) || adTicks >= 3)) v.currentTime = v.duration - 0.1;
           }
-          q(SEL.clos)?.click();
+          if (y.skipVideoAds) q(SEL.clos)?.click();
         } else {
           adTicks = 0;
           unmute();
@@ -2552,7 +2622,7 @@
       }
     }
 
-    runModule("youtube", { css, sweep, release: unmute, every: 1000, rescue: { hit: labelled, attr: "data-yt-h", armed: () => y.hideFeedAds } });
+    runModule("youtube", { css, sweep, release: unmute, every: 1000, rescue: { hit: labelled, armed: () => y.hideFeedAds } });
   }
 
   function initLI() {
@@ -2625,11 +2695,10 @@
         const r0 = fresh(el, "data-li-h");
         if (r0.v) continue;
         if (!tightestMatch(el, hit, fits, 130)) {
-          if (++r0.keep >= 6) r0.v = "keep";
+          passed(r0);
           continue;
         }
-        Object.assign(r0, { v: "junk", hidden: true });
-        el.setAttribute("data-li-h", "");
+        hide(el, "data-li-h");
         hid++;
       }
     }
@@ -2645,48 +2714,25 @@
       } catch (_) {}
     };
     const hn = bare();
-    const sb = (fn) => () => applyEdit("siteBlocker", fn, "block");
     reg("⚙ Web Cleaner", Panel.open);
-    reg(
-      "⛔ Blocker on/off",
-      sb(() => {
-        C.siteBlocker.enabled = !C.siteBlocker.enabled;
-      }),
-    );
-    reg(
-      `➕ Block ${hn}`,
-      sb(() => {
-        if (!C.siteBlocker.custom.includes(hn)) C.siteBlocker.custom.push(hn);
-        C.siteBlocker.allow = C.siteBlocker.allow.filter((d) => d !== hn);
-      }),
-    );
-    reg(
-      `➖ Allow ${hn}`,
-      sb(() => {
-        if (!C.siteBlocker.allow.includes(hn)) C.siteBlocker.allow.push(hn);
-        C.siteBlocker.custom = C.siteBlocker.custom.filter((d) => d !== hn);
-      }),
-    );
+    reg("⛔ Blocker on/off", toggleBlocker);
+    reg(`➕ Block ${hn}`, () => listHost("custom", hn));
+    reg(`➖ Allow ${hn}`, () => listHost("allow", hn));
     for (const [name, m] of Object.entries(MODULES)) if (m.on) reg(`${m.icon} ${m.label} on/off`, () => toggleModule(name, !C[name].enabled));
     reg("🖥 Desktop", () => setVM("desktop"));
     reg("📱 Mobile", () => setVM("mobile"));
     reg("↺ Auto", () => setVM("auto"));
   }
 
-  const run = (fn) => {
-    try {
-      fn();
-    } catch (_) {}
-  };
-  run(applyVMSpoof);
-  run(initSB);
-  run(initVM);
+  attempt(applyVMSpoof, "View Mode signals");
+  attempt(initSB, "Blocker");
+  attempt(initVM, "View Mode");
   onReady(initCluster);
   let pageBlocked = false;
-  run(() => {
+  attempt(() => {
     pageBlocked = !!blockReason();
   });
-  if (!pageBlocked) for (const m of Object.values(MODULES)) if (m.on) run(m.init);
+  if (!pageBlocked) for (const m of Object.values(MODULES)) if (m.on) attempt(m.init, `${m.label} start`);
   regMenu();
   hydrateShared(Object.keys(DEF));
 })();

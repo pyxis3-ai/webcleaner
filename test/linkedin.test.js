@@ -46,3 +46,13 @@ test("hotkey disables the module and restores what it hid", async () => {
   expect((await p.get("wc7_linkedin")).enabled).toBe(false);
   await p.done();
 });
+
+test("a hidden post whose content is replaced by an organic one is shown again", async () => {
+  const p = await li();
+  await p.tagged("#p3[data-li-h]");
+  await p.evaluate(() => (document.getElementById("p3").innerHTML = document.getElementById("p1").innerHTML + "<p>Nothing to sell here</p>"));
+  await p.waitForFunction(() => !document.getElementById("p3").hasAttribute("data-li-h"), null, { timeout: 5000 });
+  await p.waitForTimeout(1800);
+  expect(await p.display("#p3")).toBe("block");
+  await p.done();
+});

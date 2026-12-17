@@ -2,6 +2,16 @@
 
 The version a userscript manager reads is the script's `@version` header.
 
+### 8.27.0
+
+- **Grey gaps and missing post headers in the Facebook phone feed.** Facebook positions that list itself: it counts the slots and adds up the height written on each. The module deleted unwanted slots, so every later one took its neighbour's place: a post header got the 1px height of a spacer, and loading cards were left behind as grey boxes. Unwanted slots now stay in the list, closed to zero height, which is a state Facebook's own code uses. Switching the module or a filter off brings them back. Reported in issue 2; checked on a logged-in feed in Safari's engine.
+- **Reels jumped back to one already seen** on phones, when Facebook redrew the list with hidden reels at full height again. The copies are closed before they are drawn and the position is kept.
+- **Errors are shown.** A part of the script that stopped with an error did so silently. The panel now names the part and the error, the module's button gets the amber ring, and both clear when it works again.
+- **Hidden posts are judged again when their content changes**, on Facebook, YouTube and LinkedIn alike. LinkedIn kept an ordinary post hidden when it replaced a promoted one in the same slot.
+- **Facebook links** rewritten by the page after cleaning are cleaned again.
+- **YouTube.** The dark backdrop is hidden only together with the ad-blocker message, no longer behind YouTube's own dialogs. Responses read as `json` through XHR are edited. `Mute ads` works with `Video ads` off.
+- **Shortcuts.** The panel refuses a shortcut another action already uses; one of the two used to stop working.
+
 ### 8.26.0
 
 - **The script loads only on its listed sites.** The header matched every website; 8.24.0 only made the script idle on the others, and phones without a manager menu still got the buttons everywhere. The header now names the Focus and adult lists, plus a pattern for the adult filter's words, and a test keeps it equal to the lists in the code. **If you blocked, or chose a view mode for, a site outside those lists, add that site to the script's matches in your manager.**

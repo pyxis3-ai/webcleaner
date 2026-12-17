@@ -73,12 +73,19 @@ test("tile grid: the tightest labelled tile is hidden, rows and hidden-text hone
   await p.done();
 });
 
-test("mobile feed: junk slots are removed, empty cards collapse, chrome and trays tagged, organic kept", async () => {
+const shut = (p, id) => p.evaluate((i) => document.getElementById(i).closest(".displayed").getBoundingClientRect().height === 0, id);
+const waitShut = (p, id) => p.waitForFunction((i) => document.getElementById(i).closest(".displayed").getBoundingClientRect().height === 0, id);
+
+test("mobile feed: junk slots take no space but stay in place, loading placeholders and organic posts are kept, chrome and trays go", async () => {
   const p = await open({ url: FEED_URL, html: fixture("fb-mobile.html"), ...MOBILE });
-  await p.waitForFunction(() => !document.getElementById("s-sponsored") && !document.getElementById("empty"));
+  const order = () => p.evaluate(() => [...document.querySelectorAll(".displayed")].map((e) => e.id || e.firstElementChild.id));
+  const before = await order();
+  await waitShut(p, "s-sponsored");
   await p.waitForTimeout(1500);
-  for (const id of ["s-sponsored", "s-adlabel", "s-follow", "s-addfriend", "empty"]) expect(await p.has("#" + id)).toBe(false);
-  for (const id of ["s-organic", "s-control", "s-stories"]) expect(await p.display("#" + id)).toBe("block");
+  expect(await order()).toEqual(before);
+  for (const id of ["s-sponsored", "s-adlabel", "s-follow", "s-addfriend"]) expect(await shut(p, id)).toBe(true);
+  expect(await p.evaluate(() => document.getElementById("s-sponsored").closest(".displayed").style.height)).toBe("0px");
+  for (const id of ["s-organic", "s-control", "s-stories", "empty"]) expect(await shut(p, id)).toBe(false);
   for (const sel of ['[role="tablist"]', "#composer", "#tray"]) expect(await p.display(sel)).toBe("none");
   await p.done();
 });
@@ -172,11 +179,10 @@ test("Block ad data off leaves GraphQL responses and natives alone", async () =>
 
 test("off the feed, ads are still hidden but recommendations are content: mobile Friends keeps Follow and Add friend", async () => {
   const p = await open({ url: "https://www.facebook.com/friends/", html: fixture("fb-mobile.html"), ...MOBILE });
-  await p.waitForFunction(() => !document.getElementById("s-sponsored"));
+  await waitShut(p, "s-sponsored");
   await p.waitForTimeout(1500);
-  for (const id of ["s-sponsored", "s-adlabel"]) expect(await p.has("#" + id)).toBe(false);
-  for (const id of ["s-follow", "s-addfriend", "s-organic", "s-stories"]) expect(await p.has("#" + id)).toBe(true);
-  expect(await p.has("#empty")).toBe(true);
+  for (const id of ["s-sponsored", "s-adlabel"]) expect(await shut(p, id)).toBe(true);
+  for (const id of ["s-follow", "s-addfriend", "s-organic", "s-stories", "empty"]) expect(await shut(p, id)).toBe(false);
   await p.done();
 });
 
@@ -217,9 +223,9 @@ test("AI labels are matched as labels, not inside words such as Dubai studio", a
 test("the phone menu keeps its Meta AI entry", async () => {
   const html = fixture("fb-mobile.html").replace("Adam read the advice and loaded the download", "<span>Meta AI</span>");
   const p = await open({ url: "https://www.facebook.com/bookmarks/", html, ...MOBILE });
-  await p.waitForFunction(() => !document.getElementById("s-sponsored"));
+  await waitShut(p, "s-sponsored");
   await p.waitForTimeout(1500);
-  expect(await p.has("#s-control")).toBe(true);
+  expect(await shut(p, "s-control")).toBe(false);
   await p.done();
 });
 
@@ -236,5 +242,57 @@ test("switched off, the module neither redirects nor edits responses", async () 
   await p.waitForTimeout(500);
   expect(p.url()).toBe("https://www.facebook.com/");
   expect(await p.evaluate(async () => (await fetch("/api/graphql/", { method: "POST", body: "q" })).text())).toBe(GRAPHQL);
+  await p.done();
+});
+
+test("a link Facebook rewrites after it was cleaned is cleaned again", async () => {
+  const p = await open({ url: FEED_URL, html: fixture("fb-desktop.html"), ...TALL });
+  await p.waitForFunction(() => document.getElementById("l-track").href === "https://example.com/page?id=5");
+  await p.evaluate(() => (document.getElementById("l-track").href = "https://example.com/other?id=6&fbclid=zzz"));
+  await p.waitForFunction(() => document.getElementById("l-track").href === "https://example.com/other?id=6", null, { timeout: 4000 });
+  await p.done();
+});
+
+test("mobile feed: switching the module off brings the hidden posts back at their own height, and on hides them again", async () => {
+  const p = await open({ url: FEED_URL, html: fixture("fb-mobile.html"), ...MOBILE });
+  await waitShut(p, "s-sponsored");
+  await p.keyboard.press("Alt+Shift+F");
+  await p.waitForFunction(() => document.getElementById("s-sponsored").closest(".displayed").getBoundingClientRect().height === 264);
+  expect(await p.has("[data-fcf-0]")).toBe(false);
+  await p.keyboard.press("Alt+Shift+F");
+  await waitShut(p, "s-sponsored");
+  await p.done();
+});
+
+test("mobile feed: a hidden slot that Facebook redraws stays hidden, and one it reuses for an organic post is shown", async () => {
+  const p = await open({ url: FEED_URL, html: fixture("fb-mobile.html"), ...MOBILE });
+  await waitShut(p, "s-sponsored");
+  await waitShut(p, "s-adlabel");
+  await p.evaluate(() => {
+    const redraw = (id) => (document.getElementById(id).closest(".displayed").style.height = "260px");
+    redraw("s-sponsored");
+    redraw("s-adlabel");
+    document.getElementById("s-adlabel").innerHTML = document.getElementById("s-organic").innerHTML;
+  });
+  await waitShut(p, "s-sponsored");
+  await p.waitForTimeout(1500);
+  expect(await shut(p, "s-sponsored")).toBe(true);
+  expect(await shut(p, "s-adlabel")).toBe(false);
+  await p.done();
+});
+
+test("mobile feed: a copy of a hidden slot is collapsed before it is ever drawn", async () => {
+  const p = await open({ url: FEED_URL, html: fixture("fb-mobile.html"), ...MOBILE });
+  await waitShut(p, "s-sponsored");
+  const r = await p.evaluate(async () => {
+    const slot = document.getElementById("s-sponsored").closest(".displayed");
+    const copy = slot.cloneNode(true);
+    copy.removeAttribute("data-fcf-0");
+    copy.style.height = "260px";
+    slot.replaceWith(copy);
+    await null;
+    return copy.getBoundingClientRect().height;
+  });
+  expect(r).toBe(0);
   await p.done();
 });
