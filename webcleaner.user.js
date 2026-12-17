@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Web Cleaner
 // @namespace    https://local/webcleaner
-// @version      8.27.1
+// @version      8.27.2
 // @license      MIT
 // @updateURL    https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @downloadURL  https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
@@ -234,7 +234,7 @@
   };
 
   const PFX = "wc7_";
-  const VERSION = "8.27.1";
+  const VERSION = "8.27.2";
   const GMNS = typeof GM !== "undefined" && GM ? GM : null;
   const gmLegacy = typeof GM_getValue === "function" && typeof GM_setValue === "function";
   const gmModern = !gmLegacy && !!(GMNS && typeof GMNS.getValue === "function" && typeof GMNS.setValue === "function");
@@ -912,12 +912,12 @@
     return null;
   }
 
-  function applyEdit(mod, mutate, live) {
+  function applyEdit(mod, mutate, { live = false, refresh = Panel.refresh } = {}) {
     const before = !!blockReason();
     mutate();
     save(mod);
     const stale = mod === "siteBlocker" ? before !== !!blockReason() : mod === "viewMode" ? vmActive() : MODULES[mod].on;
-    stale && !live ? location.reload() : Panel.refresh();
+    stale && !live ? location.reload() : refresh();
   }
   const toggleBlocker = () =>
     applyEdit("siteBlocker", () => {
@@ -981,7 +981,7 @@
   }
 
   const keyLabel = (hk) => (hk.ctrl ? "Ctrl+" : "") + (hk.alt ? "Alt+" : "") + (hk.shift ? "Shift+" : "") + String(hk.key || "").toUpperCase();
-  const PCSS = `:host{all:initial}*{box-sizing:border-box;font-family:-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}.bk{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483646;-webkit-tap-highlight-color:transparent}.cd{position:fixed;inset:0;margin:auto;width:min(600px,calc(100vw - 16px));height:fit-content;max-height:min(92dvh,900px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#18191c;color:#ddd;border-radius:14px;padding:12px 10px;box-shadow:0 12px 40px rgba(0,0,0,.7);z-index:2147483647;font-size:13px;line-height:1.35}.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.hd h1{font-size:15px;font-weight:700;margin:0}.x{background:#2a2a2f;border:0;color:#ccc;font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;-webkit-appearance:none}.r{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #27282c}.r>span{flex:1;font-size:12px;line-height:1.2}.r2{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #27282c;flex-wrap:wrap}.r2>span{font-size:12px}.fr{display:flex;flex-direction:column;gap:3px;padding:5px 0;border-top:1px solid #27282c}.cu{font-size:10px;color:#888;margin-top:1px}.snz{cursor:pointer;text-decoration:underline}.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));column-gap:12px}.gr .r{min-width:0}.gr .r>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc{margin-top:6px}.sc>h2{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:0 0 1px}.it{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 0;border-top:1px solid #27282c}.it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}.dl{background:none;border:0;color:#f66;cursor:pointer;padding:0;width:24px;height:24px;font-size:13px;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;border-radius:50%}.dl:active{background:#2a2a2f}.ad{display:flex;gap:4px;margin-top:4px}.ad input{flex:1;min-width:0;background:#111;border:1px solid #333;color:#ddd;border-radius:8px;padding:6px 8px;font-size:13px;-webkit-appearance:none}.ad input:focus{border-color:#3a7afe;outline:none}.ad button{background:#3a7afe;border:0;color:#fff;border-radius:8px;cursor:pointer;padding:0 12px;font-size:14px;-webkit-appearance:none;font-weight:700}.em{color:#666;font-style:italic;padding:4px 0;border-top:1px solid #27282c;font-size:11px}.sw{position:relative;display:inline-block;width:36px;height:20px;flex:0 0 auto}.sw input{opacity:0;width:0;height:0;position:absolute}.tk{position:absolute;inset:0;background:#3a3b42;border-radius:999px;transition:.15s;cursor:pointer}.tk::before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.sw input:checked+.tk{background:#34c759}.sw input:checked+.tk::before{transform:translateX(16px)}details{margin-top:2px}summary{cursor:pointer;padding:5px 0;color:#aaa;border-top:1px solid #27282c;list-style:none;user-select:none;font-weight:600;font-size:12px;display:flex;align-items:center;gap:3px}summary::-webkit-details-marker{display:none}details[open]>summary::after{content:"▲";font-size:7px;color:#666;margin-left:auto}details:not([open])>summary::after{content:"▼";font-size:7px;color:#666;margin-left:auto}.pl{border:0;border-radius:6px;cursor:pointer;padding:2px 7px;font-size:10px;-webkit-appearance:none;font-weight:500}.bl{background:#3a2b2b;color:#f99}.al{background:#1e3020;color:#7e9}.pg{display:flex;flex-wrap:wrap;gap:3px;padding:4px 0}.nm{width:64px;background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;text-align:right;-webkit-appearance:none}.tm{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;-webkit-appearance:none;width:80px}.tx{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 7px;font-size:11px;width:100%;-webkit-appearance:none}.nm:focus,.tm:focus,.tx:focus{border-color:#3a7afe;outline:none}.hk{background:#2a2a2f;border:0;color:#ddd;border-radius:6px;cursor:pointer;padding:4px 8px;font-size:11px;-webkit-appearance:none}.hk.arm{background:#3a7afe;color:#fff}.sg{display:flex;gap:3px;flex:0 0 auto}.sg button{flex:1;background:#2a2a2f;border:0;color:#bbb;border-radius:6px;cursor:pointer;padding:4px 6px;font-size:11px;-webkit-appearance:none;white-space:nowrap}.sg button.on{background:#3a7afe;color:#fff;font-weight:600}@media(pointer:coarse){.cd input,.cd textarea,.cd select{font-size:16px}.cd .tm{width:120px}}`;
+  const PCSS = `:host{all:initial}*{box-sizing:border-box;font-family:-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}.bk{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483646;-webkit-tap-highlight-color:transparent}.cd{position:fixed;inset:0;margin:auto;width:min(600px,calc(100vw - 16px));height:fit-content;max-height:min(92dvh,900px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#18191c;color:#ddd;border-radius:14px;padding:12px 10px;box-shadow:0 12px 40px rgba(0,0,0,.7);z-index:2147483647;font-size:13px;line-height:1.35}.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.hd h1{font-size:15px;font-weight:700;margin:0}.x{background:#2a2a2f;border:0;color:#ccc;font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;-webkit-appearance:none}.r{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #27282c}.r>span{flex:1;font-size:12px;line-height:1.2}.r2{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #27282c;flex-wrap:wrap}.r2>span{font-size:12px}.fr{display:flex;flex-direction:column;gap:3px;padding:5px 0;border-top:1px solid #27282c}.cu{font-size:10px;color:#888;margin-top:1px}.snz{display:block;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline}.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));column-gap:12px}.gr .r{min-width:0}.gr .r>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc{margin-top:6px}.sc>h2{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:0 0 1px}.it{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 0;border-top:1px solid #27282c}.it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}.dl{background:none;border:0;color:#f66;cursor:pointer;padding:0;width:24px;height:24px;font-size:13px;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;border-radius:50%}.dl:active{background:#2a2a2f}.ad{display:flex;gap:4px;margin-top:4px}.ad input{flex:1;min-width:0;background:#111;border:1px solid #333;color:#ddd;border-radius:8px;padding:6px 8px;font-size:13px;-webkit-appearance:none}.ad input:focus{border-color:#3a7afe;outline:none}.ad button{background:#3a7afe;border:0;color:#fff;border-radius:8px;cursor:pointer;padding:0 12px;font-size:14px;-webkit-appearance:none;font-weight:700}.em{color:#666;font-style:italic;padding:4px 0;border-top:1px solid #27282c;font-size:11px}.sw{position:relative;display:inline-block;width:36px;height:20px;flex:0 0 auto}.sw input{opacity:0;width:0;height:0;position:absolute}.tk{position:absolute;inset:0;background:#3a3b42;border-radius:999px;transition:.15s;cursor:pointer}.tk::before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.sw input:checked+.tk{background:#34c759}.sw input:focus-visible+.tk{outline:2px solid #3a7afe;outline-offset:2px}.sw input:checked+.tk::before{transform:translateX(16px)}details{margin-top:2px}summary{cursor:pointer;padding:5px 0;color:#aaa;border-top:1px solid #27282c;list-style:none;user-select:none;font-weight:600;font-size:12px;display:flex;align-items:center;gap:3px}summary::-webkit-details-marker{display:none}details[open]>summary::after{content:"▲";font-size:7px;color:#666;margin-left:auto}details:not([open])>summary::after{content:"▼";font-size:7px;color:#666;margin-left:auto}.pl{border:0;border-radius:6px;cursor:pointer;padding:2px 7px;font-size:10px;-webkit-appearance:none;font-weight:500}.bl{background:#3a2b2b;color:#f99}.al{background:#1e3020;color:#7e9}.pg{display:flex;flex-wrap:wrap;gap:3px;padding:4px 0}.nm{width:64px;background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;text-align:right;-webkit-appearance:none}.tm{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;-webkit-appearance:none;width:80px}.tx{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 7px;font-size:11px;width:100%;-webkit-appearance:none}.nm:focus,.tm:focus,.tx:focus{border-color:#3a7afe;outline:none}.hk{background:#2a2a2f;border:0;color:#ddd;border-radius:6px;cursor:pointer;padding:4px 8px;font-size:11px;-webkit-appearance:none}.hk.arm{background:#3a7afe;color:#fff}.sg{display:flex;gap:3px;flex:0 0 auto}.sg button{flex:1;background:#2a2a2f;border:0;color:#bbb;border-radius:6px;cursor:pointer;padding:4px 6px;font-size:11px;-webkit-appearance:none;white-space:nowrap}.sg button.on{background:#3a7afe;color:#fff;font-weight:600}@media(pointer:coarse){.cd input,.cd textarea,.cd select{font-size:16px}.cd .tm{width:120px}}`;
 
   const SWITCHES = {
     facebook: [
@@ -1057,8 +1057,12 @@
       }
     };
     const dim = (text) => h("span", { style: "font-size:11px;color:#888" }, text);
-    const row = (label, ...ctl) => h("div", { class: "r" }, h("span", null, label), ...ctl);
-    const row2 = (l1, c1, l2, c2) => h("div", { class: "r2" }, h("span", null, l1), c1, h("span", { style: "margin-left:auto" }, l2), c2);
+    const named = (label, ctl) => {
+      (ctl.matches("input") ? ctl : q("input", ctl))?.setAttribute("aria-label", label.textContent ?? label);
+      return ctl;
+    };
+    const row = (label, ctl) => h("div", { class: "r" }, h("span", null, label), named(label, ctl));
+    const row2 = (l1, c1, l2, c2) => h("div", { class: "r2" }, h("span", null, l1), named(l1, c1), h("span", { style: "margin-left:auto" }, l2), named(l2, c2));
     const sw = (m, k) =>
       h(
         "label",
@@ -1079,56 +1083,38 @@
         }),
         h("span", { class: "tk" }),
       );
-    const num = (m, k) =>
+    const field = (m, o, k, attrs, parse) =>
       h("input", {
-        class: "nm",
-        type: "number",
-        inputmode: "decimal",
-        "data-num": `${m}.${k}`,
-        value: C[m][k],
-        onchange: (e) => {
-          let v = parseFloat(e.target.value);
-          if (!isFinite(v) || v <= 0) return render();
-          if (BOUNDS[k]) v = clamp(v, ...BOUNDS[k]);
-          applyEdit(m, () => {
-            C[m][k] = v;
-          });
+        ...attrs,
+        value: o[k],
+        onkeydown: (e) => {
+          if (e.key === "Enter") e.target.blur();
+        },
+        onblur: (e) => {
+          const v = parse(e.target.value);
+          if (v && v !== o[k])
+            applyEdit(
+              m,
+              () => {
+                o[k] = v;
+              },
+              { refresh: syncLive },
+            );
+          e.target.value = o[k];
         },
       });
-    const time = (k) =>
-      h("input", {
-        class: "tm",
-        type: "time",
-        "data-time": `siteBlocker.${k}`,
-        value: C.siteBlocker.schedule[k],
-        onchange: (e) =>
-          /^\d{2}:\d{2}$/.test(e.target.value)
-            ? applyEdit("siteBlocker", () => {
-                C.siteBlocker.schedule[k] = e.target.value;
-              })
-            : render(),
+    const num = (m, k) =>
+      field(m, C[m], k, { class: "nm", type: "number", step: "any", inputmode: "decimal", "data-num": `${m}.${k}` }, (raw) => {
+        const v = parseFloat(raw);
+        return isFinite(v) && v > 0 && (BOUNDS[k] ? clamp(v, ...BOUNDS[k]) : v);
       });
+    const time = (k) => field("siteBlocker", C.siteBlocker.schedule, k, { class: "tm", type: "time", "data-time": `siteBlocker.${k}` }, (raw) => /^\d{2}:\d{2}$/.test(raw) && raw);
     const text = (label, m, k) =>
       h(
-        "div",
+        "label",
         { class: "fr" },
         dim(label),
-        h("input", {
-          class: "tx",
-          type: "text",
-          autocorrect: "off",
-          autocapitalize: "none",
-          "data-txt": `${m}.${k}`,
-          value: C[m][k],
-          onchange: (e) => {
-            const v = e.target.value.trim();
-            v
-              ? applyEdit(m, () => {
-                  C[m][k] = v;
-                })
-              : render();
-          },
-        }),
+        field(m, C[m], k, { class: "tx", type: "text", autocorrect: "off", autocapitalize: "none", "data-txt": `${m}.${k}` }, (raw) => raw.trim()),
       );
     const hotkey = (m) => row("Shortcut", h("button", { class: "hk", "data-hk": m, onclick: () => arm(m) }, keyLabel(C[m].toggleHotkey)));
     const grid = (m, pairs) => h("div", { class: "gr" }, ...pairs.map(([l, k]) => row(l, sw(m, k))));
@@ -1153,6 +1139,7 @@
         autocorrect: "off",
         autocapitalize: "none",
         "data-ai": path,
+        "aria-label": `Add to ${label}`,
         placeholder: ph,
         onkeydown: (e) => {
           if (e.key === "Enter") {
@@ -1201,6 +1188,7 @@
             "button",
             {
               class: "pl " + (C.siteBlocker.allow.includes(d) ? "al" : "bl"),
+              title: C.siteBlocker.allow.includes(d) ? "Allowed" : "In the pack",
               "data-pk": d,
               onclick: () =>
                 applyEdit("siteBlocker", () => {
@@ -1227,11 +1215,17 @@
       const here = active && sbMatch(FOCUS) && !sbMatch(s.allow);
       return h(
         "div",
-        { class: "cu", style: `color:${active ? "#e6b34d" : "#7a7a7a"};padding:3px 0` },
+        { class: "cu", "data-live": "focusState", style: `color:${active ? "#e6b34d" : "#7a7a7a"};padding:3px 0` },
         `${active ? "●" : "○"} Focus pack ${active ? "BLOCKING NOW" : "not blocking"} (${why})`,
         here ? [" — ", h("b", null, `${bare()} is blocked`)] : sbMatch(FOCUS) ? ` — ${bare()} is in the pack` : null,
       );
     }
+
+    const scheduleLabel = () => h("span", { "data-live": "scheduleLabel" }, `Schedule (${C.siteBlocker.schedule.from}–${C.siteBlocker.schedule.to})`);
+    const LIVE = { focusState, scheduleLabel };
+    const syncLive = () => {
+      if (root) for (const el of qa("[data-live]", root.shadowRoot)) el.replaceWith(LIVE[el.dataset.live]());
+    };
 
     const dayPicker = () =>
       h(
@@ -1242,6 +1236,7 @@
             "button",
             {
               class: C.siteBlocker.schedule.days.includes(d) ? "on" : "",
+              "aria-pressed": String(C.siteBlocker.schedule.days.includes(d)),
               "data-day": d,
               onclick: () =>
                 applyEdit("siteBlocker", () => {
@@ -1262,11 +1257,11 @@
         true,
         row(HOST, sw("siteBlocker", "enabled")),
         row2("Adult", sw("siteBlocker", "blockAdult"), "Focus", sw("siteBlocker", "blockFocus")),
-        row(`Schedule (${s.schedule.from}–${s.schedule.to})`, sw("siteBlocker", "scheduleOn")),
+        row(scheduleLabel(), sw("siteBlocker", "scheduleOn")),
         focusState(),
         sbSnoozed()
           ? h(
-              "div",
+              "button",
               {
                 class: "cu snz",
                 onclick: () => {
@@ -1288,7 +1283,12 @@
 
     const secVM = () => {
       const v = C.viewMode;
-      const seg = (cur, pick) => h("div", { class: "sg" }, ...VM_MODES.map((val) => h("button", { class: cur === val ? "on" : "", onclick: () => pick(val) }, val[0].toUpperCase() + val.slice(1))));
+      const seg = (cur, pick) =>
+        h(
+          "div",
+          { class: "sg" },
+          ...VM_MODES.map((val) => h("button", { class: cur === val ? "on" : "", "aria-pressed": String(cur === val), onclick: () => pick(val) }, val[0].toUpperCase() + val.slice(1))),
+        );
       return sec(
         "vm",
         `🖥 View ${vmMode.toUpperCase()}`,
@@ -1338,7 +1338,7 @@
     };
 
     const secIO = () => {
-      const ta = h("textarea", { class: "tx", rows: 3, style: "resize:vertical", "data-import": "", placeholder: "Paste exported JSON here…" });
+      const ta = h("textarea", { class: "tx", rows: 3, style: "resize:vertical", "data-import": "", "aria-label": "Settings to import", placeholder: "Paste exported JSON here…" });
       return sec(
         "io",
         "⚙ Import / Export",
@@ -1401,7 +1401,7 @@
           () => {
             C[m].toggleHotkey = combo;
           },
-          true,
+          { live: true },
         );
       };
       window.addEventListener("keydown", capFn, true);
@@ -1410,7 +1410,12 @@
     function render() {
       disarm();
       const sh = root.shadowRoot,
-        was = {};
+        was = {},
+        top = q(".cd", sh)?.scrollTop ?? 0,
+        focused = [...(sh.activeElement?.attributes ?? [])]
+          .filter((a) => a.name.startsWith("data-"))
+          .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`)
+          .join("");
       for (const d of qa("details[data-s]", sh)) was[d.getAttribute("data-s")] = d.open;
       const hm = healthScan(healthArmed());
       sh.replaceChildren(
@@ -1448,6 +1453,8 @@
         ),
       );
       for (const d of qa("details[data-s]", sh)) if (was[d.getAttribute("data-s")]) d.open = true;
+      q(".cd", sh).scrollTop = top;
+      if (focused) q(focused, sh)?.focus({ preventScroll: true });
     }
 
     function open() {
@@ -1455,8 +1462,10 @@
       if (!document.body) return;
       root = h("div", { id: "wc-panel", style: "all:initial;position:fixed;inset:0;z-index:2147483646;pointer-events:all" });
       root.attachShadow({ mode: "open" });
+      for (const type of ["keydown", "keypress", "keyup"]) root.addEventListener(type, (e) => e.stopPropagation());
       document.body.appendChild(root);
       render();
+      q(".x", root.shadowRoot).focus();
       document.addEventListener("keydown", onEsc, true);
     }
     function close() {
@@ -2111,6 +2120,7 @@
     }
     const _dropped = new Set();
     function dropCopies(records) {
+      if (!isFeedRoute()) return;
       const copies = records.flatMap(({ addedNodes }) => [...addedNodes].filter((n) => n.nodeType === 1 && fixedH(n) && !n.hasAttribute("data-fcf-0") && _dropped.has(n.textContent)));
       if (!copies.length) return;
       const host = reelScroller() || document.scrollingElement,
@@ -2305,12 +2315,11 @@
     }
 
     const TKEYS = new Set(
-      "fbclid gclid dclid gbraid wbraid msclkid yclid twclid igshid mc_eid mc_cid _openstat vero_id oly_enc_id oly_anon_id wickedid _hsenc _hsmi mkt_tok ref refsrc refid fref hc_ref hc_location ref_src ref_url eav paipv comment_tracking av rdid".split(
-        " ",
-      ),
+      "fbclid gclid dclid gbraid wbraid msclkid yclid twclid igshid mc_eid mc_cid _openstat vero_id oly_enc_id oly_anon_id wickedid _hsenc _hsmi mkt_tok ref_src ref_url".split(" "),
     );
+    const FB_TKEYS = new Set("ref refsrc refid fref hc_ref hc_location eav paipv comment_tracking av rdid".split(" "));
     const SHIMS = new Set(["l.facebook.com", "lm.facebook.com", "l.messenger.com"]);
-    const isTK = (k) => TKEYS.has(k) || k.startsWith("utm_") || k.startsWith("__");
+    const isTK = (k, host) => TKEYS.has(k) || k.startsWith("utm_") || (/(^|\.)(facebook|messenger)\.com$/.test(host) && (FB_TKEYS.has(k) || k.startsWith("__")));
     function cleanUrl(href) {
       let u;
       try {
@@ -2331,7 +2340,7 @@
           } catch (_) {}
       }
       for (const k of [...u.searchParams.keys()])
-        if (isTK(k)) {
+        if (isTK(k, u.hostname)) {
           u.searchParams.delete(k);
           d = true;
         }

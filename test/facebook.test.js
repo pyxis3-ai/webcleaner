@@ -296,3 +296,34 @@ test("mobile feed: a copy of a hidden slot is collapsed before it is ever drawn"
   expect(r).toBe(0);
   await p.done();
 });
+
+test("link cleaning keeps parameters another site needs", async () => {
+  const p = await open({
+    url: FEED_URL,
+    html: fixture("fb-desktop.html").replace(
+      "</body>",
+      '<a id="l-ref" href="https://example.com/file?ref=main&av=2&__v=3&utm_source=fb">x</a><a id="l-fb" href="https://www.facebook.com/someone?ref=feed&id=1&__xts__=2">y</a></body>',
+    ),
+    ...TALL,
+  });
+  await p.waitForFunction(() => !document.getElementById("l-ref").href.includes("utm_"));
+  expect(await p.evaluate(() => ["l-ref", "l-fb"].map((i) => document.getElementById(i).href))).toEqual(["https://example.com/file?ref=main&av=2&__v=3", "https://www.facebook.com/someone?id=1"]);
+  await p.done();
+});
+
+test("mobile: a recommendation hidden on the feed is kept when the Friends page shows the same one", async () => {
+  const p = await open({ url: FEED_URL, html: fixture("fb-mobile.html"), ...MOBILE });
+  await waitShut(p, "s-addfriend");
+  await p.evaluate(() => {
+    history.pushState({}, "", "/friends/");
+    const slot = document.getElementById("s-addfriend").closest(".displayed");
+    const copy = slot.cloneNode(true);
+    copy.removeAttribute("data-fcf-0");
+    copy.style.height = "260px";
+    copy.querySelector("#s-addfriend").id = "again";
+    slot.parentElement.append(copy);
+  });
+  await p.waitForTimeout(1500);
+  expect(await shut(p, "again")).toBe(false);
+  await p.done();
+});

@@ -169,3 +169,67 @@ test("a shortcut already in use is refused", async () => {
   expect((await p.get("wc7_siteBlocker"))?.toggleHotkey.key ?? "b").toBe("b");
   await p.done();
 });
+
+test("typing in the panel never reaches the page's own shortcuts", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  await p.evaluate(() => {
+    window.heard = [];
+    for (const t of ["keydown", "keypress", "keyup"]) document.addEventListener(t, (e) => window.heard.push(t + e.key));
+  });
+  const panel = await p.panel();
+  await p.keyboard.press("k");
+  await panel.locator('[data-ai="siteBlocker.custom"]').focus();
+  await p.keyboard.type("fm");
+  expect(await panel.locator('[data-ai="siteBlocker.custom"]').inputValue()).toBe("fm");
+  expect(await p.evaluate(() => window.heard)).toEqual([]);
+  await p.done();
+});
+
+test("changing a setting keeps the scroll position and the focused control", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const panel = await p.panel();
+  const at = () => panel.locator(".cd").evaluate((e) => e.scrollTop);
+  await panel.locator('[data-sw="viewMode.showButton"]').focus();
+  const before = await at();
+  expect(before).toBeGreaterThan(100);
+  await p.keyboard.press("Space");
+  expect((await p.get("wc7_viewMode")).showButton).toBe(false);
+  expect(await at()).toBe(before);
+  await p.keyboard.press("Space");
+  expect((await p.get("wc7_viewMode")).showButton).toBe(true);
+  await panel.locator('[data-ai="siteBlocker.custom"]').focus();
+  for (const host of ["one.example", "two.example"]) {
+    await p.keyboard.type(host);
+    await p.keyboard.press("Enter");
+  }
+  expect((await p.get("wc7_siteBlocker")).custom).toEqual(["one.example", "two.example"]);
+  await p.done();
+});
+
+test("a schedule time can be typed in full, and is saved when the box is left", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-time="siteBlocker.from"]').focus();
+  await p.keyboard.type("1045AM");
+  await panel.locator('[data-time="siteBlocker.to"]').focus();
+  expect((await p.get("wc7_siteBlocker")).schedule.from).toBe("10:45");
+  expect(await panel.locator(".r", { hasText: "Schedule" }).textContent()).toContain("10:45–18:00");
+  await p.done();
+});
+
+test("the click that leaves an edited number also works", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-num="viewMode.mobileHeight"]').fill("800");
+  await panel.locator('label:has([data-sw="viewMode.showButton"])').click();
+  expect(await p.get("wc7_viewMode")).toMatchObject({ mobileHeight: 800, showButton: false });
+  await p.done();
+});
+
+test("every control in the panel has a spoken name", async () => {
+  const p = await open({ url: "https://www.facebook.com/?sk=h_chr", html: fixture("fb-desktop.html") });
+  const panel = await p.panel();
+  expect(await panel.getByRole("checkbox", { name: "Adult", exact: true }).count()).toBe(1);
+  expect(await panel.locator("input,textarea").evaluateAll((els) => els.filter((e) => !e.getAttribute("aria-label") && !e.closest("label")?.textContent.trim()).length)).toBe(0);
+  await p.done();
+});

@@ -2,6 +2,15 @@
 
 The version a userscript manager reads is the script's `@version` header.
 
+### 8.27.2
+
+- **Typing in the panel also worked the page.** On YouTube, an `f`, `k` or `m` typed into a panel box reached the player's shortcuts. Keys pressed in the panel now stay there.
+- **The panel jumped to the top** and dropped the keyboard focus after every change. It keeps both, so several sites can be added one after another.
+- **A schedule time could not be typed.** The first digit was saved at once and the box lost focus. Times, numbers and texts are now saved when you leave the box or press Enter, and the click that leaves a box also does its own job.
+- **Links cleaned on Facebook could break.** Names such as `ref` were stripped from every link, though other sites use them, for example to pick a branch. Facebook's own parameters are now stripped only from its own links; `utm_*`, `fbclid` and the like still go everywhere.
+- **Facebook phone pages outside the feed**, such as Friends, could hide an entry because the feed had shown the same one.
+- **Spoken names** for every switch and box in the panel, and a visible ring on the switch the keyboard is on.
+
 ### 8.27.1
 
 - **MIT licence.** Anyone may use, change and share the script, as long as the copyright notice stays with it. Nothing in how the script works has changed.
