@@ -188,3 +188,53 @@ test("off the feed on desktop: search hides labelled ads and keeps Follow result
   for (const id of ["s-follow", "s-reels", "s-organic", "s-control"]) expect(await p.display("#" + id)).toBe("block");
   await p.done();
 });
+
+const story = (id, label, body = "text") =>
+  `<div class="story" id="${id}"><div class="hdr"><span>Page</span><span>·</span><span>${label}</span></div><div class="body"><span>${body}</span></div></div>`;
+const withStories = (...s) => fixture("fb-desktop.html").replace('<div class="feed">', () => '<div class="feed">' + s.join(""));
+
+test("accented ad labels are recognised and posts that merely mention an ad are kept", async () => {
+  const p = await open({
+    url: FEED_URL,
+    html: withStories(story("x-it", "Pubblicità"), story("x-gr", "Διαφήμιση"), story("x-bn", "প্রচারিত · x"), story("x-talk", "2h", "I saw a funny ad today"), story("x-agency", "The Ad Agency")),
+    ...TALL,
+  });
+  await p.tagged("#x-gr[data-fcf]", 4000);
+  await p.tagged("#s-adtoken[data-fcf]");
+  await p.waitForTimeout(1500);
+  expect(await p.evaluate(() => ["x-it", "x-gr", "x-bn", "x-talk", "x-agency"].map((i) => document.getElementById(i).hasAttribute("data-fcf")))).toEqual([true, true, true, false, false]);
+  await p.done();
+});
+
+test("AI labels are matched as labels, not inside words such as Dubai studio", async () => {
+  const p = await open({ url: FEED_URL, html: withStories(story("x-ai", "AI info"), story("x-dubai", "Dubai studio"), story("x-thai", "Thai info")), ...TALL });
+  await p.tagged("#x-ai[data-fcf]");
+  await p.waitForTimeout(1500);
+  expect(await p.evaluate(() => ["x-dubai", "x-thai"].map((i) => document.getElementById(i).hasAttribute("data-fcf")))).toEqual([false, false]);
+  await p.done();
+});
+
+test("the phone menu keeps its Meta AI entry", async () => {
+  const html = fixture("fb-mobile.html").replace("Adam read the advice and loaded the download", "<span>Meta AI</span>");
+  const p = await open({ url: "https://www.facebook.com/bookmarks/", html, ...MOBILE });
+  await p.waitForFunction(() => !document.getElementById("s-sponsored"));
+  await p.waitForTimeout(1500);
+  expect(await p.has("#s-control")).toBe(true);
+  await p.done();
+});
+
+test("a saved junk phrase without letters matches nothing", async () => {
+  const p = await open({ url: FEED_URL, html: fixture("fb-desktop.html"), ...TALL, store: { wc7_facebook: { extraJunkPhrases: ["🔥"] } } });
+  await p.tagged("#s-sponsored[data-fcf]");
+  await p.waitForTimeout(1500);
+  expect(await p.display("#s-organic")).toBe("block");
+  await p.done();
+});
+
+test("switched off, the module neither redirects nor edits responses", async () => {
+  const p = await open({ url: "https://www.facebook.com/", html: fixture("fb-desktop.html"), ...TALL, raw: { "/api/graphql/": GRAPHQL }, store: { wc7_facebook: { enabled: false } } });
+  await p.waitForTimeout(500);
+  expect(p.url()).toBe("https://www.facebook.com/");
+  expect(await p.evaluate(async () => (await fetch("/api/graphql/", { method: "POST", body: "q" })).text())).toBe(GRAPHQL);
+  await p.done();
+});

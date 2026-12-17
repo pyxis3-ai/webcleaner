@@ -2,6 +2,22 @@
 
 The version a userscript manager reads is the script's `@version` header.
 
+### 8.26.0
+
+- **The script loads only on its listed sites.** The header matched every website; 8.24.0 only made the script idle on the others, and phones without a manager menu still got the buttons everywhere. The header now names the Focus and adult lists, plus a pattern for the adult filter's words, and a test keeps it equal to the lists in the code. **If you blocked, or chose a view mode for, a site outside those lists, add that site to the script's matches in your manager.**
+- **Shortcuts did nothing on a Mac.** Option turns the letter into a symbol (`Alt+Shift+F` arrives as `Ï`), so no default shortcut matched. The physical key is now used when the character is not a plain letter or digit. Shortcuts also fired while typing in the panel and while a replacement was being captured, and a capture left pending swallowed a later keypress.
+- **Off means off.** With Facebook or YouTube switched off, the Most Recent redirect, the response edits and the autoplay click still ran. Switching YouTube off during an ad left the video muted.
+- **YouTube `Related` hid playlists, live chat and the transcript.** They share the side column, which was hidden whole. It now stays when one of them is in use. Checked on the live site.
+- **YouTube search results could vanish with an ad.** The whole results section was hidden when an ad sat among the videos; only the ad is now. A card YouTube reuses for a video after an ad is shown again.
+- **Facebook hid posts that were not ads.** The word `ad` anywhere in a short text counted as the label; it must now be capitalised and end its phrase, as the label does. `Dubai studio` and `Thai info` matched the AI labels `AI studio` and `AI info`. A junk phrase without letters, such as an emoji, matched every post.
+- **The AI filter emptied the Facebook phone menu**, which has a Meta AI entry. Meta AI promotions are now matched on feed pages only. Reported in issue 2; fixture-verified.
+- **Ad labels with accents were missed**: `Pubblicità`, `Hirdetés`, `Διαφήμιση` and the Bengali label.
+- **Schedule.** The days can be set in the panel, a schedule past midnight belongs to the day it starts on, and the block screen goes away by itself when blocking ends.
+- **View Mode** now reflows breakpoints inside `@layer`, `@supports` and nested rules, and rules a page adds later. Assigning `onchange` to a media query no longer throws.
+- **Buttons** stay whole and on screen when the window shrinks or a phone rotates, and have spoken names. Manager menu entries no longer show an on/off state that could be out of date. The panel's time boxes fit their text on phones.
+- **Reset** also clears this site's view mode, the snooze and the button position.
+- **Focus list:** `threads.com`, `dailymail.com` and `bbc.co.uk`, where listed sites now live.
+
 ### 8.25.0
 
 - **Typing in the settings panel no longer zooms the page on an iPhone.** iOS Safari zooms into any focused text box under 16px, and the panel's boxes were 11 to 13px. On touch screens they are now 16px.

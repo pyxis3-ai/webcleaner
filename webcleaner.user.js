@@ -1,10 +1,53 @@
 // ==UserScript==
 // @name         Web Cleaner
 // @namespace    https://local/webcleaner
-// @version      8.25.0
+// @version      8.26.0
 // @updateURL    https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @downloadURL  https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
-// @match        *://*/*
+// @match        *://*.facebook.com/*
+// @match        *://*.youtube.com/*
+// @match        *://*.instagram.com/*
+// @match        *://*.tiktok.com/*
+// @match        *://*.x.com/*
+// @match        *://*.twitter.com/*
+// @match        *://*.reddit.com/*
+// @match        *://*.snapchat.com/*
+// @match        *://*.threads.net/*
+// @match        *://*.threads.com/*
+// @match        *://*.pinterest.com/*
+// @match        *://*.tumblr.com/*
+// @match        *://*.linkedin.com/*
+// @match        *://*.twitch.tv/*
+// @match        *://*.netflix.com/*
+// @match        *://*.hulu.com/*
+// @match        *://*.dailymotion.com/*
+// @match        *://*.news.ycombinator.com/*
+// @match        *://*.cnn.com/*
+// @match        *://*.bbc.com/*
+// @match        *://*.bbc.co.uk/*
+// @match        *://*.dailymail.co.uk/*
+// @match        *://*.dailymail.com/*
+// @match        *://*.foxnews.com/*
+// @match        *://*.buzzfeed.com/*
+// @match        *://*.9gag.com/*
+// @match        *://*.imgur.com/*
+// @match        *://*.boredpanda.com/*
+// @match        *://*.amazon.com/*
+// @match        *://*.ebay.com/*
+// @match        *://*.aliexpress.com/*
+// @match        *://*.temu.com/*
+// @match        *://*.shein.com/*
+// @match        *://*.pornhub.com/*
+// @match        *://*.xvideos.com/*
+// @match        *://*.xnxx.com/*
+// @match        *://*.xhamster.com/*
+// @match        *://*.redtube.com/*
+// @match        *://*.youporn.com/*
+// @match        *://*.spankbang.com/*
+// @match        *://*.onlyfans.com/*
+// @match        *://*.chaturbate.com/*
+// @match        *://*.stripchat.com/*
+// @include      /^https?:\/\/[^\/?#]*(porn|xvideos|xhamster|hentai|camsoda|chaturbate|brazzers|onlyfans|nsfw|sexcam|sextube|camgirl)/
 // @run-at       document-start
 // @grant        GM_getValue
 // @grant        GM_setValue
@@ -22,7 +65,7 @@
   const PW = typeof unsafeWindow !== "undefined" && unsafeWindow ? unsafeWindow : window;
 
   const FOCUS =
-    "facebook.com youtube.com instagram.com tiktok.com x.com twitter.com reddit.com snapchat.com threads.net pinterest.com tumblr.com linkedin.com twitch.tv netflix.com hulu.com dailymotion.com news.ycombinator.com cnn.com bbc.com dailymail.co.uk foxnews.com buzzfeed.com 9gag.com imgur.com boredpanda.com amazon.com ebay.com aliexpress.com temu.com shein.com".split(
+    "facebook.com youtube.com instagram.com tiktok.com x.com twitter.com reddit.com snapchat.com threads.net threads.com pinterest.com tumblr.com linkedin.com twitch.tv netflix.com hulu.com dailymotion.com news.ycombinator.com cnn.com bbc.com bbc.co.uk dailymail.co.uk dailymail.com foxnews.com buzzfeed.com 9gag.com imgur.com boredpanda.com amazon.com ebay.com aliexpress.com temu.com shein.com".split(
       " ",
     );
   const ADULT = "pornhub.com xvideos.com xnxx.com xhamster.com redtube.com youporn.com spankbang.com onlyfans.com chaturbate.com stripchat.com".split(" ");
@@ -170,7 +213,7 @@
   };
 
   const PFX = "wc7_";
-  const VERSION = "8.25.0";
+  const VERSION = "8.26.0";
   const GMNS = typeof GM !== "undefined" && GM ? GM : null;
   const gmLegacy = typeof GM_getValue === "function" && typeof GM_setValue === "function";
   const gmModern = !gmLegacy && !!(GMNS && typeof GMNS.getValue === "function" && typeof GMNS.setValue === "function");
@@ -207,12 +250,6 @@
       } catch (_) {}
     lsSet(k, v);
   };
-  const addMenu =
-    typeof GMNS?.registerMenuCommand === "function"
-      ? (label, fn) => GMNS.registerMenuCommand(label, fn)
-      : typeof GM_registerMenuCommand === "function"
-        ? (label, fn) => GM_registerMenuCommand(label, fn)
-        : null;
   async function hydrateShared(keys) {
     if (!gmModern) return;
     for (const k of keys)
@@ -286,6 +323,11 @@
       C[m] = deepMerge(DEF[m], null);
       save(m);
     }
+    gSet("snz", 0);
+    for (const k of ["vm", "clpos"])
+      try {
+        localStorage.removeItem(PFX + k);
+      } catch (_) {}
     location.reload();
   }
 
@@ -297,7 +339,7 @@
   const hasZW = (s) => s.search(ZW) !== -1;
   const norm = (s) =>
     String(s)
-      .normalize("NFKC")
+      .normalize("NFKD")
       .toLowerCase()
       .replace(/[^\p{L}]/gu, "");
   const q = (sel, r) => (r || document).querySelector(sel);
@@ -349,17 +391,21 @@
     return HOSTNAME.test(hn) ? hn : "";
   }
 
+  const hotkeyChar = (e) => {
+    const c = e.altKey && /^(?:Key|Digit)(\w)$/.exec(e.code || "")?.[1];
+    return (c && !/^[a-z0-9]$/i.test(e.key) ? c : e.key || "").toLowerCase();
+  };
   const _hotkeys = [];
   window.addEventListener(
     "keydown",
     (e) => {
-      if (e.metaKey) return;
-      const t = e.target;
+      if (e.metaKey || Panel.capturing()) return;
+      const t = e.composedPath()[0];
       if (t?.isContentEditable || /^(input|textarea|select)$/i.test(t?.tagName || "")) return;
       for (const [gs, fn] of _hotkeys) {
         const k = gs();
         if (e.ctrlKey !== !!k.ctrl || e.altKey !== !!k.alt || e.shiftKey !== !!k.shift) continue;
-        if ((e.key || "").toLowerCase() !== String(k.key || "").toLowerCase()) continue;
+        if (![hotkeyChar(e), (e.key || "").toLowerCase()].includes(String(k.key || "").toLowerCase())) continue;
         e.preventDefault();
         fn();
         break;
@@ -415,8 +461,8 @@
     };
     return (t) => (typeof t !== "string" || !pre.test(t) ? t : jsonl ? t.split("\n").map(one).join("\n") : one(t));
   };
-  function hookResponses(win, gate, rewrite) {
-    const hit = (u) => gate.test(absUrl(u));
+  function hookResponses(win, on, gate, rewrite) {
+    const hit = (u) => on() && gate.test(absUrl(u));
     const reissue = async (res) => {
       const txt = await res.clone().text();
       const out = rewrite(txt);
@@ -518,10 +564,10 @@
       .map(norm),
   );
   const adToken = (text) => {
-    for (const w of String(text || "").split(/[^\p{L}]+/u)) {
-      const t = norm(w);
-      if (t && t.length <= 12 && AD_WORDS.has(t)) return true;
-    }
+    const words = String(text || "")
+      .replace(ZW, "")
+      .matchAll(/(?<![\p{L}\p{M}])[\p{L}\p{M}]+(?![\p{L}\p{M}]|\s*[\p{L}\p{N}])/gu);
+    for (const [w] of words) if (w[0] === w[0].toUpperCase() && AD_WORDS.has(norm(w))) return true;
     return false;
   };
   const labelled = (text) => {
@@ -699,7 +745,7 @@
     return out.every((x) => x === "not all") ? "not all" : out.join(",");
   }
 
-  const _mqDone = new WeakSet();
+  const _mqDone = new WeakMap();
   function reflowSheets(vw, tm, orient, deep) {
     const fix = (ml) => {
       try {
@@ -709,28 +755,22 @@
     };
     const walk = (rules) => {
       for (const r of rules) {
-        if (r.type === 4) {
-          fix(r.media);
-          try {
-            walk(r.cssRules);
-          } catch (_) {}
-        } else if (r.type === 3) {
-          try {
-            walk(r.styleSheet.cssRules);
-          } catch (_) {}
-        }
+        if (r.media) fix(r.media);
+        try {
+          walk(r.cssRules ?? r.styleSheet?.cssRules ?? []);
+        } catch (_) {}
       }
     };
     const sheet = (ss) => {
-      if (!ss || _mqDone.has(ss)) return;
+      if (!ss) return;
       let rules = null;
       try {
         rules = ss.cssRules;
       } catch (_) {
         return;
       }
-      if (!rules || !rules.length) return;
-      _mqDone.add(ss);
+      if (!rules || _mqDone.get(ss) === rules.length) return;
+      _mqDone.set(ss, rules.length);
       try {
         if (ss.media) fix(ss.media);
       } catch (_) {}
@@ -749,7 +789,7 @@
     scope(document);
     for (const el of qa('link[rel~="stylesheet"][media],style[media]')) {
       if (_mqDone.has(el)) continue;
-      _mqDone.add(el);
+      _mqDone.set(el, 0);
       const r = mqRewrite(el.getAttribute("media"), vw, tm, orient);
       if (r !== null) el.setAttribute("media", r);
     }
@@ -787,23 +827,10 @@
     }
     if (v.spoofMedia) {
       const ew = tm ? v.mobileWidth : v.desktopWidth,
-        nat = PW.matchMedia?.bind(PW) ?? null;
+        nat = PW.matchMedia.bind(PW);
       const orient = tm && !REAL_MOBILE ? (v.mobileWidth <= v.mobileHeight ? "portrait" : "landscape") : null;
       PW.matchMedia = (query) => {
         const rw = mqRewrite(query, ew, tm, orient);
-        if (!nat)
-          return {
-            matches: false,
-            media: String(query),
-            onchange: null,
-            addEventListener() {},
-            removeEventListener() {},
-            addListener() {},
-            removeListener() {},
-            dispatchEvent() {
-              return false;
-            },
-          };
         const mql = nat(rw === null ? query : rw);
         if (rw === null) return mql;
         try {
@@ -811,8 +838,9 @@
             get(t, p) {
               if (p === "media") return String(query);
               const val = t[p];
-              return typeof val === "function" ? val.bind(t) : val;
+              return typeof val === "function" && p !== "onchange" ? val.bind(t) : val;
             },
+            set: (t, p, val) => Reflect.set(t, p, val),
           });
         } catch (_) {
           return mql;
@@ -835,8 +863,6 @@
     const hn = bare();
     return list.some((d) => typeof d === "string" && d && (hn === d || hn.endsWith("." + d)));
   };
-  const isAdult = () => sbMatch(ADULT) || ADULT_RE.test(bare());
-  const inScope = () => !addMenu || vmActive() || sbMatch(C.siteBlocker.custom) || sbMatch(FOCUS) || isAdult();
   const sbSnoozed = () => Date.now() < gGet("snz", 0);
   const sbSnooze = (m) => gSet("snz", Date.now() + m * 60000);
 
@@ -850,13 +876,14 @@
 
   function sbInSchedule() {
     const { scheduleOn, schedule: sc } = C.siteBlocker;
-    if (!scheduleOn || !sc || !Array.isArray(sc.days) || !sc.days.includes(new Date().getDay())) return false;
+    if (!scheduleOn) return false;
     const now = new Date(),
       cur = now.getHours() * 60 + now.getMinutes();
     const from = hhmm(sc.from, null),
       to = hhmm(sc.to, null);
     if (from === null || to === null || from === to) return false;
-    return from < to ? cur >= from && cur < to : cur >= from || cur < to;
+    const on = (ago) => sc.days.includes((now.getDay() + 7 - ago) % 7);
+    return from < to ? on(0) && cur >= from && cur < to : (on(0) && cur >= from) || (on(1) && cur < to);
   }
 
   function blockReason() {
@@ -864,7 +891,7 @@
     if (!s.enabled || sbSnoozed()) return null;
     if (sbMatch(s.allow)) return null;
     if (sbMatch(s.custom)) return "on your block list";
-    if (s.blockAdult && isAdult()) return "blocked by adult filter";
+    if (s.blockAdult && (sbMatch(ADULT) || ADULT_RE.test(bare()))) return "blocked by adult filter";
     if ((s.blockFocus || sbInSchedule()) && sbMatch(FOCUS)) return s.blockFocus ? "blocked by focus filter" : "blocked during focus hours";
     return null;
   }
@@ -932,7 +959,7 @@
   }
 
   const keyLabel = (hk) => (hk.ctrl ? "Ctrl+" : "") + (hk.alt ? "Alt+" : "") + (hk.shift ? "Shift+" : "") + String(hk.key || "").toUpperCase();
-  const PCSS = `:host{all:initial}*{box-sizing:border-box;font-family:-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}.bk{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483646;-webkit-tap-highlight-color:transparent}.cd{position:fixed;inset:0;margin:auto;width:min(600px,calc(100vw - 16px));height:fit-content;max-height:min(92dvh,900px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#18191c;color:#ddd;border-radius:14px;padding:12px 10px;box-shadow:0 12px 40px rgba(0,0,0,.7);z-index:2147483647;font-size:13px;line-height:1.35}.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.hd h1{font-size:15px;font-weight:700;margin:0}.x{background:#2a2a2f;border:0;color:#ccc;font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;-webkit-appearance:none}.r{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #27282c}.r>span{flex:1;font-size:12px;line-height:1.2}.r2{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #27282c;flex-wrap:wrap}.r2>span{font-size:12px}.fr{display:flex;flex-direction:column;gap:3px;padding:5px 0;border-top:1px solid #27282c}.cu{font-size:10px;color:#888;margin-top:1px}.snz{cursor:pointer;text-decoration:underline}.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));column-gap:12px}.gr .r{min-width:0}.gr .r>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc{margin-top:6px}.sc>h2{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:0 0 1px}.it{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 0;border-top:1px solid #27282c}.it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}.dl{background:none;border:0;color:#f66;cursor:pointer;padding:0;width:24px;height:24px;font-size:13px;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;border-radius:50%}.dl:active{background:#2a2a2f}.ad{display:flex;gap:4px;margin-top:4px}.ad input{flex:1;min-width:0;background:#111;border:1px solid #333;color:#ddd;border-radius:8px;padding:6px 8px;font-size:13px;-webkit-appearance:none}.ad input:focus{border-color:#3a7afe;outline:none}.ad button{background:#3a7afe;border:0;color:#fff;border-radius:8px;cursor:pointer;padding:0 12px;font-size:14px;-webkit-appearance:none;font-weight:700}.em{color:#666;font-style:italic;padding:4px 0;border-top:1px solid #27282c;font-size:11px}.sw{position:relative;display:inline-block;width:36px;height:20px;flex:0 0 auto}.sw input{opacity:0;width:0;height:0;position:absolute}.tk{position:absolute;inset:0;background:#3a3b42;border-radius:999px;transition:.15s;cursor:pointer}.tk::before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.sw input:checked+.tk{background:#34c759}.sw input:checked+.tk::before{transform:translateX(16px)}details{margin-top:2px}summary{cursor:pointer;padding:5px 0;color:#aaa;border-top:1px solid #27282c;list-style:none;user-select:none;font-weight:600;font-size:12px;display:flex;align-items:center;gap:3px}summary::-webkit-details-marker{display:none}details[open]>summary::after{content:"▲";font-size:7px;color:#666;margin-left:auto}details:not([open])>summary::after{content:"▼";font-size:7px;color:#666;margin-left:auto}.pl{border:0;border-radius:6px;cursor:pointer;padding:2px 7px;font-size:10px;-webkit-appearance:none;font-weight:500}.bl{background:#3a2b2b;color:#f99}.al{background:#1e3020;color:#7e9}.pg{display:flex;flex-wrap:wrap;gap:3px;padding:4px 0}.nm{width:64px;background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;text-align:right;-webkit-appearance:none}.tm{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;-webkit-appearance:none;width:80px}.tx{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 7px;font-size:11px;width:100%;-webkit-appearance:none}.nm:focus,.tm:focus,.tx:focus{border-color:#3a7afe;outline:none}.hk{background:#2a2a2f;border:0;color:#ddd;border-radius:6px;cursor:pointer;padding:4px 8px;font-size:11px;-webkit-appearance:none}.hk.arm{background:#3a7afe;color:#fff}.sg{display:flex;gap:3px;flex:0 0 auto}.sg button{flex:1;background:#2a2a2f;border:0;color:#bbb;border-radius:6px;cursor:pointer;padding:4px 6px;font-size:11px;-webkit-appearance:none;white-space:nowrap}.sg button.on{background:#3a7afe;color:#fff;font-weight:600}@media(pointer:coarse){.cd input,.cd textarea,.cd select{font-size:16px}}`;
+  const PCSS = `:host{all:initial}*{box-sizing:border-box;font-family:-apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased}.bk{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:2147483646;-webkit-tap-highlight-color:transparent}.cd{position:fixed;inset:0;margin:auto;width:min(600px,calc(100vw - 16px));height:fit-content;max-height:min(92dvh,900px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#18191c;color:#ddd;border-radius:14px;padding:12px 10px;box-shadow:0 12px 40px rgba(0,0,0,.7);z-index:2147483647;font-size:13px;line-height:1.35}.hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}.hd h1{font-size:15px;font-weight:700;margin:0}.x{background:#2a2a2f;border:0;color:#ccc;font-size:14px;cursor:pointer;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;-webkit-appearance:none}.r{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;border-top:1px solid #27282c}.r>span{flex:1;font-size:12px;line-height:1.2}.r2{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #27282c;flex-wrap:wrap}.r2>span{font-size:12px}.fr{display:flex;flex-direction:column;gap:3px;padding:5px 0;border-top:1px solid #27282c}.cu{font-size:10px;color:#888;margin-top:1px}.snz{cursor:pointer;text-decoration:underline}.gr{display:grid;grid-template-columns:repeat(auto-fit,minmax(158px,1fr));column-gap:12px}.gr .r{min-width:0}.gr .r>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sc{margin-top:6px}.sc>h2{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#777;margin:0 0 1px}.it{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:4px 0;border-top:1px solid #27282c}.it span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;font-size:12px}.dl{background:none;border:0;color:#f66;cursor:pointer;padding:0;width:24px;height:24px;font-size:13px;display:flex;align-items:center;justify-content:center;-webkit-appearance:none;border-radius:50%}.dl:active{background:#2a2a2f}.ad{display:flex;gap:4px;margin-top:4px}.ad input{flex:1;min-width:0;background:#111;border:1px solid #333;color:#ddd;border-radius:8px;padding:6px 8px;font-size:13px;-webkit-appearance:none}.ad input:focus{border-color:#3a7afe;outline:none}.ad button{background:#3a7afe;border:0;color:#fff;border-radius:8px;cursor:pointer;padding:0 12px;font-size:14px;-webkit-appearance:none;font-weight:700}.em{color:#666;font-style:italic;padding:4px 0;border-top:1px solid #27282c;font-size:11px}.sw{position:relative;display:inline-block;width:36px;height:20px;flex:0 0 auto}.sw input{opacity:0;width:0;height:0;position:absolute}.tk{position:absolute;inset:0;background:#3a3b42;border-radius:999px;transition:.15s;cursor:pointer}.tk::before{content:"";position:absolute;width:16px;height:16px;left:2px;top:2px;background:#fff;border-radius:50%;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.25)}.sw input:checked+.tk{background:#34c759}.sw input:checked+.tk::before{transform:translateX(16px)}details{margin-top:2px}summary{cursor:pointer;padding:5px 0;color:#aaa;border-top:1px solid #27282c;list-style:none;user-select:none;font-weight:600;font-size:12px;display:flex;align-items:center;gap:3px}summary::-webkit-details-marker{display:none}details[open]>summary::after{content:"▲";font-size:7px;color:#666;margin-left:auto}details:not([open])>summary::after{content:"▼";font-size:7px;color:#666;margin-left:auto}.pl{border:0;border-radius:6px;cursor:pointer;padding:2px 7px;font-size:10px;-webkit-appearance:none;font-weight:500}.bl{background:#3a2b2b;color:#f99}.al{background:#1e3020;color:#7e9}.pg{display:flex;flex-wrap:wrap;gap:3px;padding:4px 0}.nm{width:64px;background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;text-align:right;-webkit-appearance:none}.tm{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:4px 6px;font-size:12px;-webkit-appearance:none;width:80px}.tx{background:#111;border:1px solid #333;color:#ddd;border-radius:6px;padding:5px 7px;font-size:11px;width:100%;-webkit-appearance:none}.nm:focus,.tm:focus,.tx:focus{border-color:#3a7afe;outline:none}.hk{background:#2a2a2f;border:0;color:#ddd;border-radius:6px;cursor:pointer;padding:4px 8px;font-size:11px;-webkit-appearance:none}.hk.arm{background:#3a7afe;color:#fff}.sg{display:flex;gap:3px;flex:0 0 auto}.sg button{flex:1;background:#2a2a2f;border:0;color:#bbb;border-radius:6px;cursor:pointer;padding:4px 6px;font-size:11px;-webkit-appearance:none;white-space:nowrap}.sg button.on{background:#3a7afe;color:#fff;font-weight:600}@media(pointer:coarse){.cd input,.cd textarea,.cd select{font-size:16px}.cd .tm{width:120px}}`;
 
   const SWITCHES = {
     facebook: [
@@ -996,15 +1023,15 @@
 
   const Panel = (() => {
     let root = null,
-      capFn = null,
-      armed = null;
+      capFn = null;
     const affects = (m) => (m === "siteBlocker" ? "block" : m === "viewMode" ? vmActive() : !!MODULES[m]?.on);
-    const edit = (m, fn) => {
-      armed = null;
-      applyEdit(m, fn, affects(m));
+    const edit = (m, fn) => applyEdit(m, fn, affects(m));
+    const disarm = () => {
+      if (capFn) window.removeEventListener("keydown", capFn, true);
+      capFn = null;
     };
     const onEsc = (e) => {
-      if (!armed && e.key === "Escape") {
+      if (e.key === "Escape") {
         e.preventDefault();
         close();
       }
@@ -1083,7 +1110,7 @@
           },
         }),
       );
-    const hotkey = (m) => row("Shortcut", h("button", { class: "hk", "data-hk": m, onclick: (e) => arm(m, e.target) }, keyLabel(C[m].toggleHotkey)));
+    const hotkey = (m) => row("Shortcut", h("button", { class: "hk", "data-hk": m, onclick: () => arm(m) }, keyLabel(C[m].toggleHotkey)));
     const grid = (m, pairs) => h("div", { class: "gr" }, ...pairs.map(([l, k]) => row(l, sw(m, k))));
     const sec = (id, title, isOpen, ...kids) => h("details", { "data-s": id, open: isOpen }, h("summary", null, title), ...kids);
 
@@ -1092,7 +1119,7 @@
         path = `${m}.${k}`;
       const add = () => {
         const v = m === "facebook" ? inp.value.trim().toLowerCase() : cleanHost(inp.value);
-        if (!v) return;
+        if (m === "facebook" ? !norm(v) : !v) return;
         inp.value = "";
         edit(m, () => {
           if (!arr.includes(v)) arr.push(v);
@@ -1124,6 +1151,7 @@
             "button",
             {
               class: "dl",
+              "aria-label": `Remove ${d}`,
               "data-dl": path,
               "data-v": d,
               onclick: () =>
@@ -1140,7 +1168,7 @@
         { class: "sc" },
         h("h2", null, label),
         items.length ? items : h("div", { class: "em" }, "Empty"),
-        h("div", { class: "ad" }, inp, h("button", { "data-ab": path, onclick: add }, "+")),
+        h("div", { class: "ad" }, inp, h("button", { "data-ab": path, "aria-label": `Add to ${label}`, onclick: add }, "+")),
       );
     }
 
@@ -1185,6 +1213,27 @@
       );
     }
 
+    const dayPicker = () =>
+      h(
+        "div",
+        { class: "sg" },
+        ...["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((label, d) =>
+          h(
+            "button",
+            {
+              class: C.siteBlocker.schedule.days.includes(d) ? "on" : "",
+              "data-day": d,
+              onclick: () =>
+                edit("siteBlocker", () => {
+                  const { days } = C.siteBlocker.schedule;
+                  C.siteBlocker.schedule.days = (days.includes(d) ? days.filter((x) => x !== d) : [...days, d]).sort();
+                }),
+            },
+            label,
+          ),
+        ),
+      );
+
     const secSB = () => {
       const s = C.siteBlocker;
       return sec(
@@ -1210,9 +1259,10 @@
           : null,
         list("Blocked", "siteBlocker", "custom", "example.com"),
         list("Allowed", "siteBlocker", "allow", "example.com"),
+        h("div", { class: "cu" }, "Web Cleaner runs only on its listed sites. To block another site, also add it to this script's matches in your userscript manager."),
         sec("focus", `Focus (${FOCUS.length})`, false, packs(FOCUS)),
         sec("adult", `Adult (${ADULT.length})`, false, packs(ADULT)),
-        sec("sb-adv", "Advanced", false, row2("From", time("from"), "To", time("to")), row("Snooze min", num("siteBlocker", "snoozeMinutes")), hotkey("siteBlocker")),
+        sec("sb-adv", "Advanced", false, row("Days", dayPicker()), row2("From", time("from"), "To", time("to")), row("Snooze min", num("siteBlocker", "snoozeMinutes")), hotkey("siteBlocker")),
       );
     };
 
@@ -1310,23 +1360,21 @@
       );
     };
 
-    function arm(m, b) {
-      armed = m;
+    function arm(m) {
+      render();
+      const b = q(`[data-hk="${m}"]`, root.shadowRoot);
       b.textContent = "Press…";
       b.classList.add("arm");
-      if (capFn) window.removeEventListener("keydown", capFn, true);
       capFn = (e) => {
         e.preventDefault();
         e.stopPropagation();
         if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
-        window.removeEventListener("keydown", capFn, true);
-        capFn = null;
-        armed = null;
+        disarm();
         if (e.metaKey || !(e.altKey || e.ctrlKey || e.shiftKey)) return render();
         applyEdit(
           m,
           () => {
-            C[m].toggleHotkey = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, key: e.key.toLowerCase() };
+            C[m].toggleHotkey = { ctrl: e.ctrlKey, alt: e.altKey, shift: e.shiftKey, key: hotkeyChar(e) };
           },
           false,
         );
@@ -1335,6 +1383,7 @@
     }
 
     function render() {
+      disarm();
       const sh = root.shadowRoot,
         was = {};
       for (const d of qa("details[data-s]", sh)) was[d.getAttribute("data-s")] = d.open;
@@ -1344,12 +1393,12 @@
         h("div", { class: "bk", onclick: close }),
         h(
           "div",
-          { class: "cd", role: "dialog" },
+          { class: "cd", role: "dialog", "aria-label": "Web Cleaner settings" },
           h(
             "div",
             { class: "hd" },
             h("h1", null, "🧼 Web Cleaner ", h("span", { style: "font-size:10px;font-weight:400;color:#777" }, "v" + VERSION)),
-            h("button", { class: "x", onclick: close }, "✕"),
+            h("button", { class: "x", "aria-label": "Close", onclick: close }, "✕"),
           ),
           hm > 0
             ? h(
@@ -1379,16 +1428,14 @@
       document.addEventListener("keydown", onEsc, true);
     }
     function close() {
-      if (capFn) window.removeEventListener("keydown", capFn, true);
-      capFn = null;
-      armed = null;
+      disarm();
       root?.remove();
       root = null;
       document.removeEventListener("keydown", onEsc, true);
     }
     return {
       open,
-      close,
+      capturing: () => !!capFn,
       refresh: () => {
         if (root?.shadowRoot) render();
       },
@@ -1406,18 +1453,13 @@
       style:
         "position:fixed;z-index:2147483647;display:flex;flex-direction:column;gap:3px;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;padding:3px;border-radius:20px;background:rgba(0,0,0,.12)",
     });
-    const place = (l, t) => {
-      cl.style.left = clamp(l, 0, innerWidth - 38) + "px";
-      cl.style.top = clamp(t, 0, innerHeight - 38) + "px";
+    const place = ({ l, t }) => {
+      cl.style.left = clamp(l, 0, Math.max(0, innerWidth - cl.offsetWidth)) + "px";
+      cl.style.top = clamp(t, 0, Math.max(0, innerHeight - cl.offsetHeight)) + "px";
       cl.style.right = cl.style.bottom = "auto";
     };
-    const saved = lsGet("clpos", null);
-    if (saved?.l != null) place(saved.l, saved.t);
-    else {
-      cl.style.right = "6px";
-      cl.style.bottom = "calc(16px + env(safe-area-inset-bottom))";
-    }
-    const btn = (icon, bg, color, opacity, id) => cl.appendChild(h("button", { id, style: `${CBTN}background:${bg};color:${color};opacity:${opacity}`, "aria-label": icon }, icon));
+    let pos = lsGet("clpos", null);
+    const btn = (icon, name, bg, color, opacity, id) => cl.appendChild(h("button", { id, style: `${CBTN}background:${bg};color:${color};opacity:${opacity}`, "aria-label": name }, icon));
 
     let sx = 0,
       sy = 0,
@@ -1447,7 +1489,7 @@
       }
       if (drag) {
         e.preventDefault();
-        place(e.clientX - 19, e.clientY - 19);
+        place({ l: e.clientX - 19, t: e.clientY - 19 });
       }
     });
     cl.addEventListener("pointerup", (e) => {
@@ -1456,7 +1498,8 @@
         try {
           cl.releasePointerCapture(e.pointerId);
         } catch (_) {}
-        lsSet("clpos", { l: parseInt(cl.style.left), t: parseInt(cl.style.top) });
+        pos = { l: parseInt(cl.style.left), t: parseInt(cl.style.top) };
+        lsSet("clpos", pos);
       }
       aptr = null;
       drag = false;
@@ -1468,11 +1511,11 @@
       clearLT();
     });
 
-    btn("🧼", "#1c1c2e", "#fff", ".8").addEventListener("click", () => {
+    btn("🧼", "Web Cleaner settings", "#1c1c2e", "#fff", ".8").addEventListener("click", () => {
       if (tapOk()) Panel.open();
     });
     if (C.viewMode.showButton) {
-      const vb = btn(vmMode === "desktop" ? "🖥" : vmMode === "mobile" ? "📱" : "🔄", "rgba(20,20,34,.8)", "#fff", ".7");
+      const vb = btn(vmMode === "desktop" ? "🖥" : vmMode === "mobile" ? "📱" : "🔄", `View mode: ${vmMode}`, "rgba(20,20,34,.8)", "#fff", ".7");
       vb.addEventListener("pointerdown", () => {
         clearLT();
         lt = setTimeout(() => {
@@ -1489,10 +1532,17 @@
     }
     for (const [name, m] of Object.entries(MODULES))
       if (m.on && C[name].showToggleButton)
-        btn(m.icon, "#fff", "#111", C[name].enabled ? "1" : ".3", m.btn).addEventListener("click", () => {
+        btn(m.icon, `${m.label} on/off`, "#fff", "#111", C[name].enabled ? "1" : ".3", m.btn).addEventListener("click", () => {
           if (tapOk()) toggleModule(name, !C[name].enabled);
         });
     document.body.appendChild(cl);
+    const settle = () => pos?.l != null && place(pos);
+    if (pos?.l == null) {
+      cl.style.right = "6px";
+      cl.style.bottom = "calc(16px + env(safe-area-inset-bottom))";
+    }
+    settle();
+    window.addEventListener("resize", settle);
   }
 
   function initSB() {
@@ -1531,7 +1581,8 @@
     const check = () => {
       try {
         const w = blockReason();
-        if (w && !document.getElementById("wc-blk")) showBlock(w);
+        if (!!w === !!document.getElementById("wc-blk")) return;
+        w ? showBlock(w) : location.reload();
       } catch (_) {}
     };
     onRoot(check);
@@ -1583,7 +1634,7 @@
     if (b) b.style.opacity = on ? "1" : ".3";
   };
 
-  function runModule(name, { css, sweep, fast, every, rescue }) {
+  function runModule(name, { css, sweep, fast, every, rescue, release }) {
     const m = MODULES[name],
       on = () => C[name].enabled;
     onRoot(() => {
@@ -1598,6 +1649,7 @@
     };
     const tick = () => {
       navCheck();
+      if (!on()) release?.();
       guarded(sweep);
       if (rescue && Health.miss > 0) guarded(() => rescueSweep(rescue.hit, rescue.attr, 12));
     };
@@ -1635,7 +1687,7 @@
   function initFB() {
     const f = C.facebook;
     const isFeed = () => location.pathname === "/" || location.pathname === "/home.php";
-    if (f.forceMostRecent && isFeed() && !/[?&]sk=/.test(location.search)) {
+    if (f.enabled && f.forceMostRecent && isFeed() && !/[?&]sk=/.test(location.search)) {
       let tried = false;
       try {
         tried = sessionStorage.getItem(PFX + "chr") === "1";
@@ -1649,11 +1701,13 @@
       }
     }
     const AI_MARKS =
-      "aicontent aigenerated generatedbyai imaginedwithai madewithai createdwithai aiinfo aigeneratedcontent metaai askmetaai trymetaai aistudio poweredbyai chatwithai aiimage contenidodeia contenidogeneradoconia contenuia genereparlia kiinhalt mitkigeneriert aiコンテンツ ai콘텐츠 محتوىالذكاءالاصطناعي محتوىمولدبالذكاءالاصطناعي"
+      "aicontent aigenerated generatedbyai imaginedwithai madewithai createdwithai aiinfo aigeneratedcontent poweredbyai aiimage contenidodeia contenidogeneradoconia contenuia genereparlia kiinhalt mitkigeneriert aiコンテンツ ai콘텐츠 محتوىالذكاءالاصطناعي محتوىمولدبالذكاءالاصطناعي"
         .split(" ")
         .map(norm);
-    const LABELS_HERE = [...(f.hideAIContent ? AI_MARKS : []), ...(f.hideSponsored ? SPON : []), ...f.extraJunkPhrases.map(norm)];
+    const AI_FEATURES = ["metaai", "askmetaai", "trymetaai", "aistudio", "chatwithai"];
+    const LABELS_HERE = [...(f.hideAIContent ? AI_MARKS : []), ...(f.hideSponsored ? SPON : []), ...f.extraJunkPhrases.map(norm).filter(Boolean)];
     const RECS = [
+      ...(f.hideAIContent ? AI_FEATURES : []),
       ...(f.hideSuggested
         ? ["suggestedforyou", "suggestedpost", "pagesforyou", "pagesyoumaylike", "groupsyoumaylike", "suggestedaccounts", "peopletofollow", "accountstofollow", "pagestofollow"]
         : []),
@@ -1665,9 +1719,12 @@
       const pp = location.pathname.replace(/\/$/, "");
       return isFeed() || /^\/(groups(\/feed|\/[^/]+)?|watch|reels?(\/.*)?)$/.test(pp);
     };
-    const marked = (c) => LABELS_HERE.some((m) => c.includes(m)) || (isFeedRoute() && RECS.some((m) => c.includes(m)));
-    const isJunk = (c) => marked(c) || (f.hideSponsored && AD_WORDS.has(c)) || (isFeedRoute() && TRAYS.includes(c));
-    const hit = (t) => marked(norm(t));
+    const marked = (t) => {
+      const c = norm(t),
+        has = (m) => c.includes(m) && (!m.startsWith("ai") || /A\P{L}*I/u.test(t));
+      return LABELS_HERE.some(has) || (isFeedRoute() && RECS.some(has));
+    };
+    const isJunk = (t) => marked(t) || (f.hideSponsored && AD_WORDS.has(norm(t))) || (isFeedRoute() && TRAYS.includes(norm(t)));
 
     if (f.blockAdData) {
       const sponsoredNode = (n) => !!n && typeof n === "object" && Object.values(n).some((v) => v && typeof v === "object" && v.__typename === "SponsoredData");
@@ -1700,7 +1757,7 @@
         return changed;
       };
       const pre = /"(SPONSORED|SponsoredData|sponsored_data)"/;
-      hookResponses(PW, /^https?:\/\/[^/]+\/api\/graphql\b/, textEditor(pre, edit, true));
+      hookResponses(PW, () => f.enabled, /^https?:\/\/[^/]+\/api\/graphql\b/, textEditor(pre, edit, true));
       maskNatives(PW);
       guardFrames(PW, (cw) => {
         cw.fetch = PW.fetch;
@@ -1867,10 +1924,10 @@
       const raw = (el.textContent || "").trim();
       if (!raw) return false;
       if (OBFUSCATED(el)) {
-        const seen = norm(paintedLabel(el));
+        const seen = paintedLabel(el);
         return !!seen && seen.length <= 30 && isJunk(seen);
       }
-      if (raw.length <= 40 && isJunk(norm(raw))) return true;
+      if (raw.length <= 40 && isJunk(raw)) return true;
       return raw.length <= 200 && adTok(raw);
     }
 
@@ -1949,7 +2006,7 @@
         if (!fits(el.getBoundingClientRect())) continue;
         const r0 = fresh(el, "data-fcf");
         if (r0.v) continue;
-        if (tightestMatch(el, hit, fits)) hide(el, r0);
+        if (tightestMatch(el, marked, fits)) hide(el, r0);
         else if (++r0.keep >= 6) r0.v = "keep";
       }
     }
@@ -2024,8 +2081,8 @@
           const r = e.getBoundingClientRect();
           if (!r.height || r.top < bt || r.top > bb) continue;
         }
-        if (raw.length <= 40 && isJunk(norm(raw))) return true;
-        const seen = norm(visText(e, 60));
+        if (raw.length <= 40 && isJunk(raw)) return true;
+        const seen = visText(e, 60);
         if (seen && seen.length <= 40 && isJunk(seen)) return true;
       }
       return false;
@@ -2329,13 +2386,14 @@
               return held;
             },
             set(v) {
-              held = guard(v);
+              held = y.enabled ? guard(v) : v;
             },
           });
         } catch (_) {}
       }
       hookResponses(
         PW,
+        () => y.enabled,
         /^https?:\/\/[^/]+\/youtubei\/v\d+\//,
         textEditor(/"(adPlacements|adSlots|playerAds|isAd|bkaEnforcementMessageViewModel|enforcementMessageViewModel)"/, (o) => !!guard(o), false),
       );
@@ -2386,7 +2444,12 @@
     if (y.hideAutoplay) rules.push(".ytp-autonav-endscreen");
     const watchOnly = [];
     if (y.hideRelated) {
-      rules.push("#secondary", "#related", "ytd-watch-next-secondary-results-renderer");
+      const inUse = [
+        "ytd-playlist-panel-renderer:not([hidden])",
+        'ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]',
+        ...(y.hideLiveChat ? [] : ["ytd-live-chat-frame"]),
+      ];
+      rules.push(`#secondary:not(:has(${inUse.join(",")}))`, "#related", "ytd-watch-next-secondary-results-renderer");
       watchOnly.push("ytm-single-column-watch-next-results-renderer", "ytm-item-section-renderer:has(ytm-video-with-context-renderer)");
     }
     if (y.hideComments) rules.push("#comments", "ytd-comments", "ytm-comments-entry-point-header-renderer", "ytm-comments-entry-point-teaser-renderer");
@@ -2409,7 +2472,7 @@
     const markWatch = () => document.documentElement.toggleAttribute("data-yt-watch", location.pathname === "/watch");
     onRoot(markWatch);
     const nudge = (fn, times) => {
-      const go = () => times.forEach((t) => setTimeout(fn, t));
+      const go = () => times.forEach((t) => setTimeout(() => y.enabled && fn(), t));
       onReady(go);
       onNav(go);
     };
@@ -2423,6 +2486,13 @@
     let muted = false,
       lastShort = 0,
       adTicks = 0;
+    const adVideo = () => q(".html5-video-player video") || q("video");
+    const unmute = () => {
+      const v = muted && adVideo();
+      if (!v) return;
+      v.muted = false;
+      muted = false;
+    };
     const _dismissedEnf = new WeakSet();
     onNav(() => {
       lastShort = 0;
@@ -2444,7 +2514,7 @@
       }
       if (y.skipVideoAds) {
         const pl = q("#movie_player,.html5-video-player"),
-          v = q(".html5-video-player video") || q("video");
+          v = adVideo();
         const adActive = adPresenting(pl) || (hasC(pl, AD_CLS) && (!!q(SEL.skip) || !!q(SEL.adui)));
         if (adActive) {
           adTicks++;
@@ -2458,10 +2528,7 @@
           q(SEL.clos)?.click();
         } else {
           adTicks = 0;
-          if (v && muted) {
-            v.muted = false;
-            muted = false;
-          }
+          unmute();
         }
       }
       if (y.skipShortsAds && /^\/shorts/.test(location.pathname)) {
@@ -2478,10 +2545,14 @@
           nx ? nx.click() : document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
         }
       }
-      if (y.hideFeedAds) for (const ad of document.querySelectorAll(SEL.feed)) ad.closest(SEL.wrap)?.setAttribute("data-yt-h", "");
+      if (y.hideFeedAds) {
+        for (const w of document.querySelectorAll("[data-yt-h]")) if (!NODE_ST.get(w)?.hidden && !w.querySelector(SEL.feed)) w.removeAttribute("data-yt-h");
+        for (const ad of document.querySelectorAll(SEL.feed))
+          if ([...ad.parentElement.children].every((c) => c.matches(SEL.feed) || !c.offsetHeight)) ad.closest(SEL.wrap)?.setAttribute("data-yt-h", "");
+      }
     }
 
-    runModule("youtube", { css, sweep, every: 1000, rescue: { hit: labelled, attr: "data-yt-h", armed: () => y.hideFeedAds } });
+    runModule("youtube", { css, sweep, release: unmute, every: 1000, rescue: { hit: labelled, attr: "data-yt-h", armed: () => y.hideFeedAds } });
   }
 
   function initLI() {
@@ -2566,17 +2637,18 @@
   }
 
   function regMenu() {
-    if (!addMenu) return;
+    const modern = typeof GMNS?.registerMenuCommand === "function";
+    if (!modern && typeof GM_registerMenuCommand !== "function") return;
     const reg = (label, fn) => {
       try {
-        addMenu(label, fn);
+        (modern ? GMNS.registerMenuCommand : GM_registerMenuCommand)(label, fn);
       } catch (_) {}
     };
     const hn = bare();
     const sb = (fn) => () => applyEdit("siteBlocker", fn, "block");
     reg("⚙ Web Cleaner", Panel.open);
     reg(
-      `${C.siteBlocker.enabled ? "⛔ ON" : "✅ OFF"} toggle`,
+      "⛔ Blocker on/off",
       sb(() => {
         C.siteBlocker.enabled = !C.siteBlocker.enabled;
       }),
@@ -2595,7 +2667,7 @@
         C.siteBlocker.custom = C.siteBlocker.custom.filter((d) => d !== hn);
       }),
     );
-    for (const [name, m] of Object.entries(MODULES)) if (m.on) reg(`${m.icon} ${m.label} ${C[name].enabled ? "ON" : "OFF"}`, () => toggleModule(name, !C[name].enabled));
+    for (const [name, m] of Object.entries(MODULES)) if (m.on) reg(`${m.icon} ${m.label} on/off`, () => toggleModule(name, !C[name].enabled));
     reg("🖥 Desktop", () => setVM("desktop"));
     reg("📱 Mobile", () => setVM("mobile"));
     reg("↺ Auto", () => setVM("auto"));
@@ -2607,11 +2679,9 @@
     } catch (_) {}
   };
   run(applyVMSpoof);
-  if (inScope()) {
-    run(initSB);
-    run(initVM);
-    onReady(initCluster);
-  }
+  run(initSB);
+  run(initVM);
+  onReady(initCluster);
   let pageBlocked = false;
   run(() => {
     pageBlocked = !!blockReason();

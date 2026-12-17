@@ -57,3 +57,41 @@ test("menu commands block and allow the current site", async () => {
   expect(await p.get("wc7_siteBlocker")).toMatchObject({ custom: [], allow: ["generic.example"] });
   await p.done();
 });
+
+const day = new Date().getDay();
+const clock = (url, days, hour) => {
+  const at = new Date();
+  at.setHours(hour, 0, 0, 0);
+  return open({ url, at, store: { wc7_siteBlocker: { scheduleOn: true, schedule: { days, from: "22:00", to: "06:00" } } } });
+};
+
+test("an overnight schedule belongs to the day it starts on", async () => {
+  const before = (day + 6) % 7;
+  for (const [days, hour, on] of [
+    [[before], 2, true],
+    [[day], 2, false],
+    [[day], 23, true],
+    [[before], 23, false],
+  ]) {
+    const p = await clock("https://www.reddit.com/", days, hour);
+    expect(!!(await blocked(p))).toBe(on);
+    await p.done();
+  }
+});
+
+test("the block screen goes away by itself when blocking ends", async () => {
+  const at = new Date();
+  at.setHours(5, 59, 50, 0);
+  const p = await open({ url: "https://www.reddit.com/", at, store: { wc7_siteBlocker: { scheduleOn: true, schedule: { days: [0, 1, 2, 3, 4, 5, 6], from: "22:00", to: "06:00" } } } });
+  expect(await blocked(p)).toContain("blocked during focus hours");
+  await p.waitForFunction(() => document.body && document.body.id !== "wc-blk", null, { timeout: 18000 });
+  await p.done();
+}, 25000);
+
+test("sites that moved to another domain are still in the focus list", async () => {
+  for (const url of ["https://www.threads.com/", "https://www.dailymail.com/", "https://www.bbc.co.uk/"]) {
+    const p = await open({ url, store: { wc7_siteBlocker: { blockFocus: true } } });
+    expect(await blocked(p)).toContain("blocked by focus filter");
+    await p.done();
+  }
+});

@@ -81,3 +81,81 @@ test("button cluster shows the panel button and remembers a dragged position", a
   expect(await p.has("#wc-panel")).toBe(false);
   await p.done();
 });
+
+const macKey = (p, key, code) =>
+  p.evaluate(([key, code]) => document.body.dispatchEvent(new KeyboardEvent("keydown", { key, code, altKey: true, shiftKey: true, bubbles: true, composed: true })), [key, code]);
+
+test("shortcuts work on a Mac, where Option turns the letter into a symbol", async () => {
+  const p = await open({ url: "https://www.linkedin.com/feed/", html: fixture("li.html") });
+  await macKey(p, "Ò", "KeyL");
+  expect((await p.get("wc7_linkedin")).enabled).toBe(false);
+  const panel = await p.panel();
+  await panel.locator('[data-hk="linkedin"]').click();
+  await macKey(p, "´", "KeyE");
+  expect((await p.get("wc7_linkedin")).toggleHotkey.key).toBe("e");
+  await p.done();
+});
+
+test("shortcuts stay quiet while typing in the panel and while a new one is being captured", async () => {
+  const p = await open({ url: "https://www.linkedin.com/feed/", html: fixture("li.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-ai="siteBlocker.custom"]').focus();
+  await p.keyboard.press("Alt+Shift+L");
+  expect(await p.get("wc7_linkedin")).toBeNull();
+  await panel.locator('[data-hk="linkedin"]').click();
+  await p.keyboard.press("Alt+Shift+L");
+  expect((await p.get("wc7_linkedin")).enabled).toBe(true);
+  await p.done();
+});
+
+test("changing another setting cancels a pending shortcut capture", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-hk="siteBlocker"]').click();
+  await panel.locator('label:has(input[data-sw="viewMode.showButton"])').click();
+  await p.keyboard.press("Alt+Shift+K");
+  expect((await p.get("wc7_siteBlocker"))?.toggleHotkey.key ?? "b").toBe("b");
+  await p.done();
+});
+
+test("junk phrases need letters", async () => {
+  const p = await open({ url: "https://www.facebook.com/?sk=h_chr", html: fixture("fb-desktop.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-ai="facebook.extraJunkPhrases"]').fill("100%");
+  await panel.locator('[data-ab="facebook.extraJunkPhrases"]').click();
+  expect((await p.get("wc7_facebook"))?.extraJunkPhrases ?? []).toEqual([]);
+  await p.done();
+});
+
+test("schedule days are switched in the panel", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html") });
+  const panel = await p.panel();
+  await panel.locator('[data-day="6"]').click();
+  await panel.locator('[data-day="1"]').click();
+  expect((await p.get("wc7_siteBlocker")).schedule.days).toEqual([2, 3, 4, 5, 6]);
+  await p.done();
+});
+
+test("reset also clears this site's view mode, the snooze and the button position", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html"), local: { wc7_vm: "mobile", wc7_clpos: '{"l":5,"t":5}' }, store: { wc7_snz: Date.now() + 600000 } });
+  p.on("dialog", (d) => d.accept());
+  await (await p.panel()).locator("[data-reset]").click();
+  await p.settled();
+  expect(await p.evaluate(() => [localStorage.getItem("wc7_vm"), localStorage.getItem("wc7_clpos"), window.__gm.get("wc7_snz")])).toEqual([null, null, 0]);
+  await p.done();
+});
+
+test("the buttons stay on screen when the window shrinks, whole, and return when it grows", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html"), local: { wc7_clpos: '{"l":1200,"t":700}' } });
+  const bottom = () => p.evaluate(() => Math.round(document.getElementById("wc-cl").getBoundingClientRect().bottom - innerHeight));
+  expect(await bottom()).toBeLessThanOrEqual(0);
+  await p.setViewportSize({ width: 400, height: 300 });
+  await p.waitForTimeout(200);
+  const b = await p.locator("#wc-cl").boundingBox();
+  expect(b.x + b.width).toBeLessThanOrEqual(400);
+  expect(b.y + b.height).toBeLessThanOrEqual(300);
+  await p.setViewportSize({ width: 1280, height: 720 });
+  await p.waitForTimeout(200);
+  expect((await p.locator("#wc-cl").boundingBox()).x).toBe(1200);
+  await p.done();
+});

@@ -25,10 +25,9 @@ const shim = (store, local, gm) => `(() => {
 })();
 `;
 
-const loaded = () => document.body && (document.getElementById("wc-cl") || document.readyState === "complete");
-
-export async function open({ url, html = "<!doctype html><title>t</title><body>page</body>", store = {}, local = {}, gm = true, headers = {}, viewport, ua, json = {}, raw = {} }) {
-  const ctx = await browser.newContext({ viewport: viewport || { width: 1280, height: 720 }, userAgent: ua, hasTouch: !!ua });
+export async function open({ url, html = "<!doctype html><title>t</title><body>page</body>", store = {}, local = {}, gm = true, headers = {}, viewport, ua, json = {}, raw = {}, at }) {
+  const ctx = await browser.newContext({ viewport: viewport || { width: 1280, height: 720 }, userAgent: ua, hasTouch: !!ua, timezoneId: Intl.DateTimeFormat().resolvedOptions().timeZone });
+  if (at) await ctx.clock.install({ time: at });
   await ctx.addInitScript({ content: shim(store, local, gm) + SRC });
   const page = await ctx.newPage();
   await page.route("**/*", (route) => {
@@ -41,7 +40,7 @@ export async function open({ url, html = "<!doctype html><title>t</title><body>p
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto(url, { waitUntil: "commit" });
-  await page.waitForFunction(loaded);
+  await page.waitForFunction(() => document.body && document.getElementById("wc-cl"));
   page.errors = errors;
   page.done = async () => {
     await ctx.close();
@@ -58,7 +57,7 @@ export async function open({ url, html = "<!doctype html><title>t</title><body>p
   page.tagged = (sel, timeout) => page.waitForSelector(sel, { state: "attached", timeout });
   page.settled = async (ms = 1200) => {
     await page.waitForTimeout(ms);
-    await page.waitForFunction(loaded);
+    await page.waitForFunction(() => document.body && document.getElementById("wc-cl"));
   };
   page.panel = async () => {
     await page.menu("⚙ Web Cleaner");

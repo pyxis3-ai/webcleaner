@@ -145,3 +145,59 @@ test("module button switches the stylesheet off and persists", async () => {
   expect((await p.get("wc7_youtube")).enabled).toBe(false);
   await p.done();
 });
+
+test("switched off, the module leaves YouTube's data alone", async () => {
+  const p = await yt({ store: { wc7_youtube: { enabled: false } } });
+  const r = await p.evaluate(async () => [window.ytInitialPlayerResponse.adSlots, (await (await fetch("/youtubei/v1/player", { method: "POST", body: "{}" })).json()).adSlots]);
+  expect(r).toEqual([[{}], [{}]]);
+  await p.done();
+});
+
+const inApp = (s) => fixture("yt.html").replace("<ytd-app>", () => "<ytd-app>" + s);
+
+test("an ad among search results hides itself, not the results, and a reused card is shown again", async () => {
+  const p = await yt({
+    html: inApp(
+      '<ytd-item-section-renderer id="sec" style="display:block"><div id="contents"><ytd-ad-slot-renderer id="sad">ad</ytd-ad-slot-renderer><ytd-video-renderer id="svid">v</ytd-video-renderer></div></ytd-item-section-renderer>',
+    ),
+  });
+  await p.tagged("#feedad[data-yt-h]");
+  expect(await p.display("#sad")).toBe("none");
+  expect(await p.evaluate(() => document.getElementById("svid").getBoundingClientRect().height > 0)).toBe(true);
+  await p.evaluate(() => (document.getElementById("feedad").innerHTML = "<ytd-video-renderer>video</ytd-video-renderer>"));
+  await p.waitForFunction(() => getComputedStyle(document.getElementById("feedad")).display === "block");
+  await p.done();
+});
+
+test("Related hides recommendations but keeps a playlist, live chat or an opened panel", async () => {
+  const side = (inner) => inApp(`<div id="secondary"><div id="secondary-inner">${inner}<div id="related">rec</div></div></div>`);
+  const panel = (v) => `<ytd-engagement-panel-section-list-renderer visibility="ENGAGEMENT_PANEL_VISIBILITY_${v}">t</ytd-engagement-panel-section-list-renderer>`;
+  const list = "<ytd-playlist-panel-renderer>l</ytd-playlist-panel-renderer>";
+  const chat = '<ytd-live-chat-frame id="chat">c</ytd-live-chat-frame>';
+  for (const [inner, shown, store] of [
+    [panel("HIDDEN") + list.replace("r>l", "r hidden>l"), "none"],
+    [panel("EXPANDED"), "block"],
+    [list, "block"],
+    [chat, "block"],
+    [chat, "none", { wc7_youtube: { hideLiveChat: true } }],
+  ]) {
+    const p = await yt({ html: side(inner), store });
+    expect(await p.display("#secondary")).toBe(shown);
+    expect(await p.display("#related")).toBe("none");
+    await p.done();
+  }
+});
+
+test("switching the module off mid-ad gives the sound back", async () => {
+  const p = await yt();
+  await p.evaluate(() => {
+    document.querySelector("ytd-app").insertAdjacentHTML("beforeend", '<div id="movie_player" class="html5-video-player"></div>');
+    const pl = document.getElementById("movie_player");
+    pl.getPresentingPlayerType = () => 2;
+    pl.append(document.getElementById("v"));
+  });
+  await p.waitForFunction(() => document.getElementById("v").muted);
+  await p.click("#yt-btn");
+  await p.waitForFunction(() => !document.getElementById("v").muted, null, { timeout: 4000 });
+  await p.done();
+});

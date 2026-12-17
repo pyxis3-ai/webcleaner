@@ -91,3 +91,33 @@ test("hotkeys are ignored while typing", async () => {
   expect(await p.evaluate(() => localStorage.getItem("wc7_vm"))).toBeNull();
   await p.done();
 });
+
+test("mobile mode reflows breakpoints inside layers, supports blocks, nested rules and rules added later", async () => {
+  const html = `<!doctype html><title>t</title><style>
+@layer a{@media (max-width:500px){#a{color:rgb(0,0,255)}}}
+@supports (display:block){@media (max-width:500px){#b{color:rgb(0,0,255)}}}
+#c{@media (max-width:500px){color:rgb(0,0,255)}}
+</style><style id="js">#d{color:rgb(0,0,0)}</style><body><p id="a">a</p><p id="b">b</p><p id="c">c</p><p id="d">d</p></body>`;
+  const p = await open({ url: GEN, html, local: { wc7_vm: "mobile" } });
+  await p.waitForTimeout(800);
+  await p.evaluate(() => {
+    const s = document.getElementById("js").sheet;
+    s.insertRule("@media (max-width:500px){#d{color:rgb(0,0,255)}}", s.cssRules.length);
+    document.body.append("x");
+  });
+  await p.waitForTimeout(800);
+  expect(await p.evaluate(() => ["a", "b", "c", "d"].map((i) => getComputedStyle(document.getElementById(i)).color))).toEqual(Array(4).fill("rgb(0, 0, 255)"));
+  await p.done();
+});
+
+test("a page can assign onchange to a spoofed media query", async () => {
+  const p = await open({ url: GEN, html: fixture("generic.html"), local: { wc7_vm: "mobile" } });
+  expect(
+    await p.evaluate(() => {
+      const m = matchMedia("(max-width:600px)");
+      m.onchange = () => {};
+      return typeof m.onchange;
+    }),
+  ).toBe("function");
+  await p.done();
+});
