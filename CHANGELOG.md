@@ -2,6 +2,10 @@
 
 The version a userscript manager reads is the script's `@version` header.
 
+### 8.27.1
+
+- **MIT licence.** Anyone may use, change and share the script, as long as the copyright notice stays with it. Nothing in how the script works has changed.
+
 ### 8.27.0
 
 - **Grey gaps and missing post headers in the Facebook phone feed.** Facebook positions that list itself: it counts the slots and adds up the height written on each. The module deleted unwanted slots, so every later one took its neighbour's place: a post header got the 1px height of a spacer, and loading cards were left behind as grey boxes. Unwanted slots now stay in the list, closed to zero height, which is a state Facebook's own code uses. Switching the module or a filter off brings them back. Reported in issue 2; checked on a logged-in feed in Safari's engine.

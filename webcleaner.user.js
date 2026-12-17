@@ -1,7 +1,8 @@
 // ==UserScript==
 // @name         Web Cleaner
 // @namespace    https://local/webcleaner
-// @version      8.27.0
+// @version      8.27.1
+// @license      MIT
 // @updateURL    https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @downloadURL  https://raw.githubusercontent.com/pyxis3-ai/webcleaner/main/webcleaner.user.js
 // @match        *://*.facebook.com/*
@@ -233,7 +234,7 @@
   };
 
   const PFX = "wc7_";
-  const VERSION = "8.27.0";
+  const VERSION = "8.27.1";
   const GMNS = typeof GM !== "undefined" && GM ? GM : null;
   const gmLegacy = typeof GM_getValue === "function" && typeof GM_setValue === "function";
   const gmModern = !gmLegacy && !!(GMNS && typeof GMNS.getValue === "function" && typeof GMNS.setValue === "function");

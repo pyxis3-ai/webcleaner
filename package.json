@@ -1,6 +1,7 @@
 {
   "name": "webcleaner",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "test": "bun test",
     "format": "prettier --write .",
